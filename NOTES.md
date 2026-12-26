@@ -9,8 +9,8 @@
 - `/mcp` uses `@modelcontextprotocol/sdk`'s `WebStandardStreamableHTTPServerTransport` directly (stateless, `sessionIdGenerator: undefined`, `enableJsonResponse: true`) instead of `mcp-handler`, so exact `/mcp` mounting, bearer-only auth (no cookies, 401 + `WWW-Authenticate: Bearer` before MCP processing), CORS headers, and Zod v4 `registerTool` schemas work with zero extra wrapper.
 - On MCP tool errors, `structuredContent` is omitted and `${code}: ${message}` is returned in `content[0].text` so the SDK's `outputSchema` validation never rejects error responses.
 - `APP_URL` must point to the production domain on Vercel (preview deployments may sit behind Vercel Authentication). Local dev uses `http://localhost:3000`.
-- Default Groq model: `llama-3.3-70b-versatile` (reliable multi-step tool calling on Groq). Fallback when `GOOGLE_GENERATIVE_AI_API_KEY` is set: `gemini-2.5-flash`.
-- AI SDK v7 notes: `convertToModelMessages()` is async; `streamText`/`generateText` use `stopWhen: stepCountIs(8)`; `streamText` returns `result.toUIMessageStreamResponse()`; `useChat` lives in `@ai-sdk/react` and uses `DefaultChatTransport` from `ai` with `sendMessage({ text })`, `regenerate()`, and `stop()`.
+- Default Groq model: `openai/gpt-oss-120b` (strongest live tool-calling model on this Groq account; `llama-3.3-70b-versatile` returned `model_not_found`). Fallback when `GOOGLE_GENERATIVE_AI_API_KEY` is set: `gemini-2.5-flash`.
+- AI SDK v7 notes: `convertToModelMessages()` is async; `streamText`/`generateText` use `stopWhen: stepCountIs(8)`; `generateText` exposes accumulated tool + assistant messages on `result.responseMessages` (NOT `result.response.messages`, which is deprecated metadata); `streamText` returns `result.toUIMessageStreamResponse()`; `useChat` lives in `@ai-sdk/react` and uses `DefaultChatTransport` from `ai` with `sendMessage({ text })`, `regenerate()`, and `stop()`.
 - Next.js 16 `AGENTS.md` auto-generation disabled via `agentRules: false` and `experimental.agentUpgrade: false` in `next.config.ts`.
 
 ## Connecting MCP Inspector

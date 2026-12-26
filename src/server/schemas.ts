@@ -80,59 +80,30 @@ export const EvalTokenInputSchema = z.object({
   budget: z.number().int().positive().max(100000).optional().default(1000),
 });
 
+const optStr = (desc: string, max: number) =>
+  z.string().trim().min(1).max(max).nullish().transform((v) => v ?? undefined).describe(desc);
+
+const optInt = (desc: string, min: number, max: number) =>
+  z.number().int().min(min).max(max).nullish().transform((v) => v ?? undefined).describe(desc);
+
+const optNum = (desc: string, min: number, max: number) =>
+  z.number().min(min).max(max).nullish().transform((v) => v ?? undefined).describe(desc);
+
+const optBool = (desc: string) =>
+  z.boolean().nullish().transform((v) => v ?? undefined).describe(desc);
+
 export const SearchRestaurantsInputSchema = z.object({
-  query: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .optional()
-    .describe("Dish name, restaurant name, or keyword"),
-  cuisine: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .optional()
-    .describe("Cuisine filter, e.g. South Indian, North Indian, Chinese"),
-  veg_only: z
-    .boolean()
-    .optional()
-    .describe("Set true to restrict results further to vegetarian dishes only"),
-  max_price: z
-    .number()
-    .int()
-    .positive()
-    .max(100000)
-    .optional()
-    .describe("Maximum price per dish in rupees"),
-  min_rating: z
-    .number()
-    .min(0)
-    .max(5)
-    .optional()
-    .describe("Minimum restaurant rating between 0 and 5"),
-  max_eta_minutes: z
-    .number()
-    .int()
-    .positive()
-    .max(240)
-    .optional()
-    .describe("Maximum delivery time in minutes"),
-  min_spice: z
-    .number()
-    .int()
-    .min(1)
-    .max(5)
-    .optional()
-    .describe("Minimum spice level from 1 (mild) to 5 (very spicy)"),
-  max_spice: z
-    .number()
-    .int()
-    .min(1)
-    .max(5)
-    .optional()
-    .describe("Maximum spice level from 1 (mild) to 5 (very spicy)"),
+  query: optStr(
+    "Dish name or restaurant name ONLY (do not put 'spicy', 'veg', 'cheap', 'fast' here — use min_spice, veg_only, max_price, max_eta_minutes instead)",
+    120,
+  ),
+  cuisine: optStr("Cuisine filter, e.g. South Indian, North Indian, Chinese", 80),
+  veg_only: optBool("Set true to restrict results further to vegetarian dishes only"),
+  max_price: optInt("Maximum price per dish in rupees", 1, 100000),
+  min_rating: optNum("Minimum restaurant rating between 0 and 5", 0, 5),
+  max_eta_minutes: optInt("Maximum delivery time in minutes", 1, 240),
+  min_spice: optInt("Minimum spice level from 1 (mild) to 5 (very spicy)", 1, 5),
+  max_spice: optInt("Maximum spice level from 1 (mild) to 5 (very spicy)", 1, 5),
   exclude_allergens: z
     .array(z.string().trim().min(1))
     .optional()
@@ -315,16 +286,10 @@ export const PreviewOrderOutputSchema = z.object({
 });
 
 export const PlaceOrderInputSchema = z.object({
-  confirmation_id: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe("confirmation_id returned by preview_order"),
-  acknowledge_high_value: z
-    .boolean()
-    .optional()
-    .describe("Set true only after the user explicitly re-confirmed an order above ₹2,000"),
+  confirmation_id: optStr("confirmation_id returned by preview_order", 128),
+  acknowledge_high_value: optBool(
+    "Set true only after the user explicitly re-confirmed an order above ₹2,000",
+  ),
 });
 
 export const McpPlaceOrderInputSchema = PlaceOrderInputSchema.extend({
@@ -343,12 +308,7 @@ export const PlaceOrderOutputSchema = z.object({
 });
 
 export const TrackOrderInputSchema = z.object({
-  order_id: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe("Order ID such as ORD-ABC123; defaults to the latest order"),
+  order_id: optStr("Order ID such as ORD-ABC123; defaults to the latest order", 64),
 });
 
 export const TrackOrderOutputSchema = z.object({

@@ -151,7 +151,7 @@ export function filterCatalog(
   profile: Profile,
   allRestaurants: CatalogRestaurant[],
   allDishes: CatalogDish[],
-  input: SearchRestaurantsInput,
+  input: Partial<SearchRestaurantsInput>,
 ): SearchRestaurantsOutput {
   const userCity = normaliseCity(profile.city);
   const cityRestaurants = allRestaurants.filter(

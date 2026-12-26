@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { GenieWorkspace } from "@/components/genie/GenieWorkspace";
 import { getServerCtx } from "@/server/auth/request";
 
 export const dynamic = "force-dynamic";
@@ -10,33 +11,47 @@ export default async function HomePage() {
   if (!ctx) redirect("/login");
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-10">
-      <header className="flex items-center justify-between border-b border-zinc-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Twiggy Genie</h1>
-          <p className="text-sm text-zinc-600">
-            {ctx.profile.city} · {ctx.profile.diet} · budget ₹{ctx.profile.budget}
-            {ctx.profile.allergens.length > 0
-              ? ` · avoiding ${ctx.profile.allergens.join(", ")}`
-              : ""}
-          </p>
+    <main className="mx-auto min-h-screen max-w-6xl px-4 py-4 sm:px-6">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-1 text-xl font-semibold tracking-tight text-zinc-900">
+            Twiggy Genie
+          </h1>
+          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+            {ctx.profile.city}
+          </span>
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">
+            {ctx.profile.diet}
+          </span>
+          {ctx.profile.allergens.map((allergen) => (
+            <span
+              key={allergen}
+              className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200"
+            >
+              no {allergen.replace("_", " ")}
+            </span>
+          ))}
+          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+            ₹{ctx.profile.budget}
+          </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link
             href="/profile"
             className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
           >
             Profile
           </Link>
+          <Link
+            href="/orders"
+            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
+          >
+            Orders
+          </Link>
           <LogoutButton />
         </div>
       </header>
-      <section className="rounded-lg border border-zinc-200 p-6">
-        <p className="text-sm text-zinc-600">
-          Commerce API, auth, and profiles are active. The MCP server and Genie
-          chat interface will be connected in later phases.
-        </p>
-      </section>
+      <GenieWorkspace />
     </main>
   );
 }
