@@ -64,6 +64,14 @@ async function handleMcpRequest(req: Request): Promise<Response> {
     await server.connect(transport);
     const res = await transport.handleRequest(req);
     return withCors(res);
+  } catch (err) {
+    console.error("[mcp] transport error:", err);
+    return withCors(
+      new Response(JSON.stringify({ error: "internal_error" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
   } finally {
     await transport.close().catch(() => {});
     await server.close().catch(() => {});

@@ -1,12 +1,7 @@
+import { NextResponse } from "next/server";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { extractToken, getCtx } from "@/server/auth/request";
-import {
-  buildAgentOptions,
-  getFallbackModel,
-  getPrimaryModel,
-  isRetryableModelError,
-  wrapTools,
-} from "@/server/agent/agent";
+import { buildAgentOptions, getPrimaryModel, wrapTools } from "@/server/agent/agent";
 import type { GateMessageLike } from "@/server/agent/gate";
 import { openTwiggyTools } from "@/server/agent/mcpClient";
 import { fail } from "@/server/http";
@@ -46,36 +41,27 @@ export async function POST(req: Request) {
     const shared = buildAgentOptions(ctx.profile, wrapped);
     const primary = getPrimaryModel();
 
-    const runStream = (model: typeof primary.model) =>
-      streamText({
-        ...shared,
-        model,
-        messages: modelMessages,
-        abortSignal: req.signal,
-        onFinish: () => {
-          closeHandle();
-        },
-        onError: () => {
-          closeHandle();
-        },
-      });
-
-    let result;
-    try {
-      result = runStream(primary.model);
-    } catch (err) {
-      const fallback = getFallbackModel();
-      if (!fallback || !isRetryableModelError(err)) {
+    // streamText does not throw synchronously; provider fallback lives only in runGenie().
+    const result = streamText({
+      ...shared,
+      model: primary.model,
+      messages: modelMessages,
+      abortSignal: req.signal,
+      onFinish: () => {
         closeHandle();
-        throw err;
-      }
-      result = runStream(fallback.model);
-    }
+      },
+      onError: () => {
+        closeHandle();
+      },
+    });
 
     return result.toUIMessageStreamResponse();
   } catch (err) {
     closeHandle();
     console.error("[chat] stream failed:", err);
-    return fail("VALIDATION_ERROR", "Genie failed to start a response.", 500);
+    return NextResponse.json(
+      { ok: false, error: { code: "INTERNAL_ERROR", message: "Genie failed to start a response." } },
+      { status: 500 },
+    );
   }
 }
