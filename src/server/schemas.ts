@@ -108,6 +108,14 @@ function coerceOptionalNumber(value: unknown): unknown {
   return value;
 }
 
+function parseOptionalLimit(value: unknown): number {
+  if (value === null || value === undefined || value === "") return 3;
+  const num = coerceOptionalNumber(value);
+  if (typeof num !== "number" || !Number.isFinite(num)) return 3;
+  const truncated = Math.trunc(num);
+  return truncated <= 0 ? 3 : truncated;
+}
+
 const optCoercedInt = (desc: string) =>
   z
     .preprocess(coerceOptionalNumber, z.number().int().nullish())
@@ -170,10 +178,7 @@ export const SearchRestaurantsInputSchema = z.object({
     .transform((v) => v ?? false)
     .describe("Include closed restaurants in search results (still cannot be ordered from)"),
   limit: z
-    .preprocess(
-      (v) => (v === null || v === undefined || v === "" ? 3 : coerceOptionalNumber(v)),
-      z.number().int().min(1).nullish(),
-    )
+    .preprocess(parseOptionalLimit, z.number().int().min(1).nullish())
     .transform((v) => v ?? 3)
     .describe("Maximum number of restaurants to return (clamped to 1-5, default 3)"),
 });
@@ -358,9 +363,8 @@ export const TrackOrderInputSchema = z.object({
   order_id: z
     .string()
     .trim()
-    .min(1)
     .nullish()
-    .transform((v) => (v ? v.toUpperCase() : undefined))
+    .transform((v) => (v && v.length > 0 ? v.toUpperCase() : undefined))
     .describe("Order ID such as ORD-ABC123; defaults to the latest order"),
 });
 

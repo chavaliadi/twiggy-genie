@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import restaurantsJson from "../../../data/restaurants.json";
 import dishesJson from "../../../data/dishes.json";
 import { CITY_CENTRES, checkQuantity, sanitizeDescription, type Profile } from "@/lib/policy";
-import { AddToCartInputSchema, GetMenuInputSchema, SearchRestaurantsInputSchema } from "@/server/schemas";
+import {
+  AddToCartInputSchema,
+  GetMenuInputSchema,
+  SearchRestaurantsInputSchema,
+  TrackOrderInputSchema,
+} from "@/server/schemas";
 import {
   filterCatalog,
   type CatalogDish,
@@ -315,5 +320,45 @@ describe("filterCatalog", () => {
     expect(result.restaurants.length).toBeGreaterThan(0);
     expect(result.restaurants.every((r) => r.cuisine === "South Indian")).toBe(true);
     expect(result.applied_constraints.cuisine).toBe("South Indian");
+  });
+
+  it("treats empty or whitespace order_id in TrackOrderInputSchema as undefined", () => {
+    expect(TrackOrderInputSchema.parse({ order_id: "" }).order_id).toBeUndefined();
+    expect(TrackOrderInputSchema.parse({ order_id: "   " }).order_id).toBeUndefined();
+    expect(TrackOrderInputSchema.parse({ order_id: null }).order_id).toBeUndefined();
+    expect(TrackOrderInputSchema.parse({ order_id: "ord-abc123" }).order_id).toBe("ORD-ABC123");
+  });
+
+  it("treats non-positive max_price and max_eta_minutes as unset", () => {
+    const parsedZero = SearchRestaurantsInputSchema.parse({ max_price: 0, max_eta_minutes: 0 });
+    const parsedNeg = SearchRestaurantsInputSchema.parse({ max_price: -50, max_eta_minutes: -10 });
+
+    const resZero = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "veg" }),
+      restaurants,
+      dishes,
+      parsedZero,
+    );
+    const resNeg = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "veg" }),
+      restaurants,
+      dishes,
+      parsedNeg,
+    );
+
+    expect(resZero.restaurants.length).toBeGreaterThan(0);
+    expect(resZero.applied_constraints.max_price).toBeUndefined();
+    expect(resZero.applied_constraints.max_eta_minutes).toBeUndefined();
+
+    expect(resNeg.restaurants.length).toBeGreaterThan(0);
+    expect(resNeg.applied_constraints.max_price).toBeUndefined();
+    expect(resNeg.applied_constraints.max_eta_minutes).toBeUndefined();
+  });
+
+  it("defaults limit <= 0 or non-numeric strings to 3 without error", () => {
+    expect(SearchRestaurantsInputSchema.parse({ limit: 0 }).limit).toBe(3);
+    expect(SearchRestaurantsInputSchema.parse({ limit: -5 }).limit).toBe(3);
+    expect(SearchRestaurantsInputSchema.parse({ limit: "abc" }).limit).toBe(3);
+    expect(SearchRestaurantsInputSchema.parse({ limit: "" }).limit).toBe(3);
   });
 });

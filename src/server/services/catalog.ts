@@ -298,10 +298,13 @@ export function filterCatalog(
   ]);
 
   const explicitCuisine = input.cuisine ? mapCuisine(input.cuisine) : undefined;
-  const maxPrice = input.max_price !== undefined ? Math.max(1, input.max_price) : undefined;
+  const maxPrice =
+    input.max_price !== undefined && input.max_price > 0 ? input.max_price : undefined;
   const minRating = input.min_rating !== undefined ? clamp(input.min_rating, 0, 5) : undefined;
   const maxEta =
-    input.max_eta_minutes !== undefined ? clamp(input.max_eta_minutes, 1, 240) : undefined;
+    input.max_eta_minutes !== undefined && input.max_eta_minutes > 0
+      ? Math.min(240, input.max_eta_minutes)
+      : undefined;
   const minSpice = input.min_spice !== undefined ? clamp(input.min_spice, 1, 5) : undefined;
   const maxSpice = input.max_spice !== undefined ? clamp(input.max_spice, 1, 5) : undefined;
 
