@@ -279,4 +279,41 @@ describe("filterCatalog", () => {
     const violations = checkQuantity(parsed.quantity, 0);
     expect(violations[0]?.code).toBe("QUANTITY_LIMIT");
   });
+
+  it("query 'dosa house 41' (Pune) returns R041 first and no South Indian restaurants", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Pune", diet: "nonveg" }),
+      restaurants,
+      dishes,
+      { query: "dosa   house 41" },
+    );
+    expect(result.restaurants.length).toBeGreaterThan(0);
+    expect(result.restaurants[0].id).toBe("R041");
+    expect(result.restaurants.every((r) => r.cuisine !== "South Indian")).toBe(true);
+    expect(result.applied_constraints.cuisine).toBeUndefined();
+  });
+
+  it("query 'Dosa House 41' for a Bengaluru user returns empty and not_found_hint", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "nonveg" }),
+      restaurants,
+      dishes,
+      { query: "Dosa House 41" },
+    );
+    expect(result.restaurants).toEqual([]);
+    expect(result.not_found_hint).toBeDefined();
+    expect(result.not_found_hint!.length).toBeGreaterThan(0);
+  });
+
+  it("query 'dosa' alone (Bengaluru) still expands to South Indian results", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "veg" }),
+      restaurants,
+      dishes,
+      { query: "dosa" },
+    );
+    expect(result.restaurants.length).toBeGreaterThan(0);
+    expect(result.restaurants.every((r) => r.cuisine === "South Indian")).toBe(true);
+    expect(result.applied_constraints.cuisine).toBe("South Indian");
+  });
 });

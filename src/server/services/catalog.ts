@@ -78,8 +78,12 @@ const CANONICAL_CUISINE_MAP = new Map<string, string>(
   CUISINES.map((c) => [c.toLowerCase(), c]),
 );
 
+function normalizeSpaces(raw: string): string {
+  return raw.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 function mapCuisine(raw: string): string | null {
-  const normalized = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  const normalized = normalizeSpaces(raw);
   if (!normalized) return null;
   return CANONICAL_CUISINE_MAP.get(normalized) ?? CUISINE_SYNONYM_MAP.get(normalized) ?? null;
 }
@@ -343,7 +347,63 @@ export function filterCatalog(
     };
   }
 
-  const resolved = resolveQuery(input.query, explicitCuisine ?? undefined);
+  // Restaurant-name lookup: digit (all dataset names end in a number) or matching restaurant name.
+  // Skips cuisine-synonym expansion so "Dosa House 41" never pulls in unrelated South Indian spots.
+  let scopedRestaurants = cityRestaurants;
+  let isRestaurantNameQuery = false;
+  if (input.query) {
+    const normalizedQuery = normalizeSpaces(input.query);
+    const qVars = queryVariants(normalizedQuery);
+    const exactCityMatches = cityRestaurants.filter(
+      (r) => normalizeSpaces(r.name) === normalizedQuery,
+    );
+    const matchesAnyRestaurantExactly = allRestaurants.some(
+      (r) => normalizeSpaces(r.name) === normalizedQuery,
+    );
+    isRestaurantNameQuery =
+      /\d/.test(normalizedQuery) ||
+      exactCityMatches.length > 0 ||
+      matchesAnyRestaurantExactly;
+
+    if (isRestaurantNameQuery) {
+      const matchingCityRestaurants =
+        exactCityMatches.length > 0
+          ? exactCityMatches
+          : cityRestaurants.filter((r) => matchesText(normalizeSpaces(r.name), qVars));
+
+      if (matchingCityRestaurants.length === 0) {
+        return {
+          restaurants: [],
+          applied_constraints: {
+            city: profile.city,
+            diet: profile.diet,
+            allergens: mergedAllergens,
+            include_closed: input.include_closed ?? false,
+            query: input.query,
+            ...(explicitCuisine ? { cuisine: explicitCuisine } : {}),
+            ...(input.veg_only !== undefined ? { veg_only: input.veg_only } : {}),
+            ...(maxPrice !== undefined ? { max_price: maxPrice } : {}),
+            ...(minRating !== undefined ? { min_rating: minRating } : {}),
+            ...(maxEta !== undefined ? { max_eta_minutes: maxEta } : {}),
+            ...(minSpice !== undefined ? { min_spice: minSpice } : {}),
+            ...(maxSpice !== undefined ? { max_spice: maxSpice } : {}),
+          },
+          not_found_hint: buildNotFoundHints(input.query, cityRestaurants),
+        };
+      }
+
+      scopedRestaurants = matchingCityRestaurants;
+    }
+  }
+
+  const resolved: ResolvedQuery = isRestaurantNameQuery
+    ? {
+        effectiveCuisine: explicitCuisine ?? undefined,
+        textQuery: undefined,
+        matchedCuisines: new Set(),
+        extraTokens: [],
+      }
+    : resolveQuery(input.query, explicitCuisine ?? undefined);
 
   const appliedConstraints: SearchRestaurantsOutput["applied_constraints"] = {
     city: profile.city,
@@ -359,26 +419,6 @@ export function filterCatalog(
     ...(minSpice !== undefined ? { min_spice: minSpice } : {}),
     ...(maxSpice !== undefined ? { max_spice: maxSpice } : {}),
   };
-
-  // Only treat query as a restaurant-name lookup when it contains a digit (all dataset names end in a number) or exactly matches a known restaurant name.
-  if (input.query) {
-    const lowerQuery = input.query.trim().toLowerCase();
-    const hasRestaurantInCity = cityRestaurants.some(
-      (r) => r.name.toLowerCase() === lowerQuery || matchesText(r.name, queryVariants(input.query!)),
-    );
-    const matchesAnyRestaurantExactly = allRestaurants.some(
-      (r) => r.name.toLowerCase() === lowerQuery,
-    );
-    const looksLikeRestaurantName = /\d/.test(input.query) || matchesAnyRestaurantExactly;
-
-    if (looksLikeRestaurantName && !hasRestaurantInCity) {
-      return {
-        restaurants: [],
-        applied_constraints: appliedConstraints,
-        not_found_hint: buildNotFoundHints(input.query, cityRestaurants),
-      };
-    }
-  }
 
   const opts: MatchOptions = {
     profile,
@@ -396,7 +436,7 @@ export function filterCatalog(
     include_closed: input.include_closed ?? false,
   };
 
-  const matched = findMatchingDishes(cityRestaurants, dishesByRestaurant, opts);
+  const matched = findMatchingDishes(scopedRestaurants, dishesByRestaurant, opts);
 
   if (matched.length === 0) {
     const relaxations: NonNullable<SearchRestaurantsOutput["relaxation_suggestions"]> = [];
@@ -422,7 +462,7 @@ export function filterCatalog(
       if (opts[c.key] === undefined) continue;
       const relaxed = { ...opts, [c.key]: undefined };
       const count = countDishes(
-        findMatchingDishes(cityRestaurants, dishesByRestaurant, relaxed),
+        findMatchingDishes(scopedRestaurants, dishesByRestaurant, relaxed),
       );
       if (count > 0) {
         relaxations.push({ filter: c.filter, label: c.label, matching_dishes: count });
