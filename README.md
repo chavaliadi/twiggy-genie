@@ -78,7 +78,7 @@ Every tool has typed zod input **and** output schemas. Errors come back as `isEr
 | G2 Preference memory ("your usual") | ✅ | `src/server/services/profile.ts`, `get_profile` |
 | G3 Live order tracking | ✅ | SSE into chat (`LiveOrderTracker.tsx`, `/api/orders/[id]/stream`) + `OrderCard.tsx` fallback |
 | Bonus: Hinglish | ✅ | prompt + synonym map ("meetha", "mithai") |
-| Bonus: Voice | ⏳ | |
+| Bonus: Voice | ✅ | Chrome/Edge/Safari; mic hidden where unsupported (`useVoice.ts`) |
 | Bonus: time-of-day suggestions | ✅ | meal slot in the system prompt |
 
 ---

@@ -2,11 +2,12 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { unwrapToolOutput } from "./helpers";
 import { LiveOrderTracker } from "./LiveOrderTracker";
 import { PreviewCard } from "./PreviewCard";
 import { ToolChip } from "./ToolChip";
+import { useVoice } from "./useVoice";
 
 const EXAMPLES = [
   "Something spicy under ₹300 in 30 min",
@@ -86,6 +87,36 @@ export function Chat({ onCartChange, onOrderChange }: ChatProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const busy = status === "submitted" || status === "streaming";
+  const prevStatusRef = useRef(status);
+  const lastSpokenIdRef = useRef<string | null>(null);
+
+  const submitRef = useRef<(text: string) => void>(() => {});
+  const voice = useVoice({
+    onInterim: useCallback((text: string) => setInput(text), []),
+    onFinal: useCallback((text: string) => {
+      setInput(text);
+      submitRef.current(text);
+    }, []),
+  });
+
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = status;
+    if ((prev === "streaming" || prev === "submitted") && status === "ready") {
+      const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+      if (lastAssistant && lastAssistant.id !== lastSpokenIdRef.current) {
+        lastSpokenIdRef.current = lastAssistant.id;
+        const textOnly = lastAssistant.parts
+          .map((part) => {
+            const p = part as Record<string, unknown>;
+            return p.type === "text" && typeof p.text === "string" ? p.text : "";
+          })
+          .join(" ")
+          .trim();
+        if (textOnly) voice.speak(textOnly);
+      }
+    }
+  }, [status, messages, voice]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -120,9 +151,13 @@ export function Chat({ onCartChange, onOrderChange }: ChatProps) {
   function submit(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
+    voice.cancelSpeech();
     setInput("");
     void sendMessage({ text: trimmed });
   }
+  useEffect(() => {
+    submitRef.current = submit;
+  });
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -138,6 +173,23 @@ export function Chat({ onCartChange, onOrderChange }: ChatProps) {
 
   return (
     <section className="flex h-[calc(100vh-8.5rem)] min-h-[480px] flex-col rounded-xl border border-zinc-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2">
+        <span className="text-xs font-medium text-zinc-500">Chat with Genie</span>
+        {voice.ttsSupported && (
+          <button
+            type="button"
+            onClick={voice.toggleSpeaker}
+            className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              voice.speakerEnabled
+                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
+            }`}
+            aria-pressed={voice.speakerEnabled}
+          >
+            {voice.speakerEnabled ? "🔊 Voice on" : "🔇 Voice off"}
+          </button>
+        )}
+      </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
@@ -320,6 +372,20 @@ export function Chat({ onCartChange, onOrderChange }: ChatProps) {
             placeholder="Ask Genie for dinner, edits, or order status..."
             className="max-h-32 flex-1 resize-none rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none disabled:bg-zinc-50"
           />
+          {voice.micSupported && !busy && (
+            <button
+              type="button"
+              onClick={voice.listening ? voice.stopListening : voice.startListening}
+              aria-label={voice.listening ? "Stop listening" : "Start voice input"}
+              className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                voice.listening
+                  ? "animate-pulse border-red-300 bg-red-50 text-red-700"
+                  : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              {voice.listening ? "Listening…" : "🎤"}
+            </button>
+          )}
           {busy ? (
             <button
               type="button"
