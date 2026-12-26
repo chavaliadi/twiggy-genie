@@ -114,28 +114,31 @@ export function wrapTools(
             sanitizedArgs,
             options,
           );
+          const clean = unwrapMcpResultForLog(result);
           onToolCall?.({
             name,
             args: sanitizedArgs,
             ok: isToolResultOk(result),
-            result: unwrapMcpResultForLog(result),
+            result: clean,
             ms: Date.now() - started,
           });
-          return result;
+          // Return only structuredContent (not both content+structuredContent) to halve LLM tokens.
+          return clean;
         }
 
         const result = await (originalExecute as (a: unknown, o: unknown) => Promise<unknown>)(
           args,
           options,
         );
+        const clean = unwrapMcpResultForLog(result);
         onToolCall?.({
           name,
           args,
           ok: isToolResultOk(result),
-          result: unwrapMcpResultForLog(result),
+          result: clean,
           ms: Date.now() - started,
         });
-        return result;
+        return clean;
       },
     };
   }
