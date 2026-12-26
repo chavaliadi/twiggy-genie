@@ -114,10 +114,9 @@ const OptionalCuisineSchema = z
     const trimmed = value.trim();
     if (!trimmed) return undefined;
     return CUISINE_BY_LOWER.get(trimmed.toLowerCase()) ?? trimmed;
-  }, z.enum(CUISINES).optional())
-  .describe(
-    `Cuisine filter. One of: ${CUISINES.join(", ")}`,
-  );
+  }, z.enum(CUISINES).nullish())
+  .transform((v) => v ?? undefined)
+  .describe(`Cuisine filter. One of: ${CUISINES.join(", ")}`);
 
 export const SearchRestaurantsInputSchema = z.object({
   query: optStr(
