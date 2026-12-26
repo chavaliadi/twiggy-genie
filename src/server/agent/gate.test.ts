@@ -72,6 +72,17 @@ describe("checkPlaceOrderAllowed", () => {
     }
   });
 
+  it("denies high value order when user hesitates between two yeses (yes -> wait -> yes)", () => {
+    const res = checkPlaceOrderAllowed(
+      [previewMsg("CNF-1", true), userMsg("yes"), userMsg("wait"), userMsg("yes")],
+      "CNF-1",
+    );
+    expect(res.allowed).toBe(false);
+    if (!res.allowed) {
+      expect(res.reason).toContain("₹2,000");
+    }
+  });
+
   it("allows high value order with two yeses and sets acknowledgeHighValue true", () => {
     const res = checkPlaceOrderAllowed(
       [previewMsg("CNF-1", true), userMsg("yes"), userMsg("yes")],

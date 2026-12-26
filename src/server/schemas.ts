@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MAX_QTY_PER_LINE } from "@/lib/policy";
 
 export const DietSchema = z.enum(["veg", "eggetarian", "jain", "nonveg"]);
 export const VegTypeSchema = z.enum(["veg", "egg", "nonveg"]);
@@ -98,14 +97,39 @@ export const EvalTokenInputSchema = z.object({
 const optStr = (desc: string, max: number) =>
   z.string().trim().min(1).max(max).nullish().transform((v) => v ?? undefined).describe(desc);
 
-const optInt = (desc: string, min: number, max: number) =>
-  z.number().int().min(min).max(max).nullish().transform((v) => v ?? undefined).describe(desc);
+function coerceOptionalNumber(value: unknown): unknown {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : value;
+  }
+  return value;
+}
 
-const optNum = (desc: string, min: number, max: number) =>
-  z.number().min(min).max(max).nullish().transform((v) => v ?? undefined).describe(desc);
+const optCoercedInt = (desc: string) =>
+  z
+    .preprocess(coerceOptionalNumber, z.number().int().nullish())
+    .transform((v) => v ?? undefined)
+    .describe(desc);
+
+const optCoercedNum = (desc: string) =>
+  z
+    .preprocess(coerceOptionalNumber, z.number().nullish())
+    .transform((v) => v ?? undefined)
+    .describe(desc);
 
 const optBool = (desc: string) =>
   z.boolean().nullish().transform((v) => v ?? undefined).describe(desc);
+
+const upperId = (desc: string) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .transform((v) => v.toUpperCase())
+    .describe(desc);
 
 export const CUISINES = [
   "South Indian",
@@ -118,51 +142,40 @@ export const CUISINES = [
   "Desserts",
 ] as const;
 
-const CUISINE_BY_LOWER = new Map<string, (typeof CUISINES)[number]>(
-  CUISINES.map((c) => [c.toLowerCase(), c]),
-);
-
-const OptionalCuisineSchema = z
-  .preprocess((value) => {
-    if (value === null || value === undefined) return undefined;
-    if (typeof value !== "string") return value;
-    const trimmed = value.trim();
-    if (!trimmed) return undefined;
-    return CUISINE_BY_LOWER.get(trimmed.toLowerCase()) ?? trimmed;
-  }, z.enum(CUISINES).nullish())
-  .transform((v) => v ?? undefined)
-  .describe(`Cuisine filter. One of: ${CUISINES.join(", ")}`);
-
 export const SearchRestaurantsInputSchema = z.object({
   query: optStr(
     "Specific dish name or restaurant name ONLY (use cuisine for categories like desserts/Chinese/biryani, and min_spice/max_price/max_eta_minutes for adjectives)",
     120,
   ),
-  cuisine: OptionalCuisineSchema,
+  cuisine: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => (v && v.length > 0 ? v : undefined))
+    .describe(`Cuisine filter. Canonical values: ${CUISINES.join(", ")}`),
   veg_only: optBool("Set true to restrict results further to vegetarian dishes only"),
-  max_price: optInt("Maximum price per dish in rupees", 1, 100000),
-  min_rating: optNum("Minimum restaurant rating between 0 and 5", 0, 5),
-  max_eta_minutes: optInt("Maximum delivery time in minutes", 1, 240),
-  min_spice: optInt("Minimum spice level from 1 (mild) to 5 (very spicy)", 1, 5),
-  max_spice: optInt("Maximum spice level from 1 (mild) to 5 (very spicy)", 1, 5),
+  max_price: optCoercedInt("Maximum price per dish in rupees"),
+  min_rating: optCoercedNum("Minimum restaurant rating between 0 and 5"),
+  max_eta_minutes: optCoercedInt("Maximum delivery time in minutes"),
+  min_spice: optCoercedInt("Minimum spice level from 1 (mild) to 5 (very spicy)"),
+  max_spice: optCoercedInt("Maximum spice level from 1 (mild) to 5 (very spicy)"),
   exclude_allergens: z
     .array(z.string().trim().min(1))
-    .optional()
-    .default([])
+    .nullish()
+    .transform((v) => v ?? [])
     .describe("Extra allergens to exclude in addition to the user's profile allergens"),
   include_closed: z
     .boolean()
-    .optional()
-    .default(false)
+    .nullish()
+    .transform((v) => v ?? false)
     .describe("Include closed restaurants in search results (still cannot be ordered from)"),
   limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(5)
-    .optional()
-    .default(3)
-    .describe("Maximum number of restaurants to return, 1-5 (default 3)"),
+    .preprocess(
+      (v) => (v === null || v === undefined || v === "" ? 3 : coerceOptionalNumber(v)),
+      z.number().int().min(1).nullish(),
+    )
+    .transform((v) => v ?? 3)
+    .describe("Maximum number of restaurants to return (clamped to 1-5, default 3)"),
 });
 
 export const DishSummarySchema = z.object({
@@ -216,11 +229,7 @@ export const SearchRestaurantsOutputSchema = z.object({
 });
 
 export const GetMenuInputSchema = z.object({
-  restaurant_id: z
-    .string()
-    .trim()
-    .min(1)
-    .describe("Restaurant ID, e.g. R001"),
+  restaurant_id: upperId("Restaurant ID, e.g. R001"),
 });
 
 export const MenuDishSchema = z.object({
@@ -256,33 +265,30 @@ export const GetMenuOutputSchema = z.object({
 });
 
 export const AddToCartInputSchema = z.object({
-  dish_id: z.string().trim().min(1).describe("Dish ID to add, e.g. D0001"),
+  dish_id: upperId("Dish ID to add, e.g. D0001"),
   quantity: z
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_QTY_PER_LINE)
-    .default(1)
+    .preprocess(
+      (v) => (v === null || v === undefined || v === "" ? 1 : coerceOptionalNumber(v)),
+      z.number().int().min(0).max(1000).nullish(),
+    )
+    .transform((v) => v ?? 1)
     .describe("Number of portions, 1-20"),
   replace_cart: z
     .boolean()
-    .optional()
-    .default(false)
+    .nullish()
+    .transform((v) => v ?? false)
     .describe("Set true only if the user agreed to empty the current cart from another restaurant"),
 });
 
 export const UpdateCartItemInputSchema = z.object({
-  dish_id: z.string().trim().min(1).describe("Dish ID currently in the cart"),
+  dish_id: upperId("Dish ID currently in the cart"),
   quantity: z
-    .number()
-    .int()
-    .min(0)
-    .max(MAX_QTY_PER_LINE)
+    .preprocess(coerceOptionalNumber, z.number().int().min(0).max(1000))
     .describe("New quantity, 0-20 (0 removes the item)"),
 });
 
 export const UpdateCartItemBodySchema = z.object({
-  quantity: z.number().int().min(0).max(MAX_QTY_PER_LINE),
+  quantity: z.preprocess(coerceOptionalNumber, z.number().int().min(0).max(1000)),
 });
 
 export const CartItemViewSchema = z.object({
@@ -349,7 +355,13 @@ export const PlaceOrderOutputSchema = z.object({
 });
 
 export const TrackOrderInputSchema = z.object({
-  order_id: optStr("Order ID such as ORD-ABC123; defaults to the latest order", 64),
+  order_id: z
+    .string()
+    .trim()
+    .min(1)
+    .nullish()
+    .transform((v) => (v ? v.toUpperCase() : undefined))
+    .describe("Order ID such as ORD-ABC123; defaults to the latest order"),
 });
 
 export const TrackOrderOutputSchema = z.object({
@@ -379,7 +391,7 @@ export const TrackOrderOutputSchema = z.object({
 });
 
 export const CancelOrderInputSchema = z.object({
-  order_id: z.string().trim().min(1).describe("Order ID to cancel, e.g. ORD-ABC123"),
+  order_id: upperId("Order ID to cancel, e.g. ORD-ABC123"),
 });
 
 export const CancelOrderOutputSchema = z.object({

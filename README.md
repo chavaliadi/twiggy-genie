@@ -44,6 +44,8 @@ Sign up at the live link (or use the demo login below), set your diet/allergens 
 | Password | `twiggydemo` |
 | Profile | veg · peanut allergy · Bengaluru · budget ₹500 |
 
+(account exists on the live deployment; locally, sign up with any email)
+
 ---
 
 ## MCP tools

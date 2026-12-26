@@ -8,7 +8,7 @@ import {
   wrapTools,
 } from "@/server/agent/agent";
 import type { GateMessageLike } from "@/server/agent/gate";
-import { openTwiggyTools } from "@/server/agent/mcpClient";
+import { openTwiggyTools, type TwiggyMcpHandle } from "@/server/agent/mcpClient";
 import { fail } from "@/server/http";
 
 export const runtime = "nodejs";
@@ -30,14 +30,18 @@ export async function POST(req: Request) {
   }
 
   const messages = Array.isArray(body.messages) ? body.messages : [];
-  const handle = await openTwiggyTools(token);
-
+  let handle: TwiggyMcpHandle | null = null;
   const closeHandle = () => {
-    void handle.close();
+    if (handle) {
+      const current = handle;
+      handle = null;
+      void current.close();
+    }
   };
   req.signal.addEventListener("abort", closeHandle, { once: true });
 
   try {
+    handle = await openTwiggyTools(token);
     const wrapped = wrapTools(handle.tools, messages as unknown as GateMessageLike[]);
     const modelMessages = await convertToModelMessages(messages, {
       tools: wrapped,

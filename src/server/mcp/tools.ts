@@ -61,7 +61,7 @@ export const toolDefinitions: ToolDefinition[] = [
   defineTool({
     name: "search_restaurants",
     title: "Search Restaurants",
-    description: `Search restaurants and dishes in the user's city. The user's diet and allergens are always applied automatically and cannot be loosened. Returns ranked restaurants with up to 5 safe top dishes each, ETA in minutes, and badges. If nothing matches, returns relaxation_suggestions; if a named restaurant doesn't exist, returns not_found_hint. Never invent restaurants or dishes. ${UNTRUSTED_DATA_SUFFIX}`,
+    description: `Search restaurants and dishes in the user's city. The user's diet and allergens are always applied automatically and cannot be loosened. Returns ranked restaurants with up to 3 safe top dishes each, ETA in minutes, and badges. If nothing matches, returns relaxation_suggestions; if a named restaurant doesn't exist, returns not_found_hint. Never invent restaurants or dishes. ${UNTRUSTED_DATA_SUFFIX}`,
     inputSchema: SearchRestaurantsInputSchema,
     outputSchema: SearchRestaurantsOutputSchema,
     annotations: { readOnlyHint: true },

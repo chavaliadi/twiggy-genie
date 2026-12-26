@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 const SPEAKER_KEY = "twiggy_voice_speaker";
 
@@ -176,7 +176,12 @@ export function useVoice(options: {
 
     recognitionRef.current = recognition;
     setListening(true);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+    }
   }, [cancelSpeech]);
 
   useEffect(() => {
@@ -186,15 +191,28 @@ export function useVoice(options: {
     };
   }, [cancelSpeech]);
 
-  return {
-    micSupported,
-    ttsSupported,
-    listening,
-    speakerEnabled,
-    startListening,
-    stopListening,
-    toggleSpeaker,
-    speak,
-    cancelSpeech,
-  };
+  return useMemo(
+    () => ({
+      micSupported,
+      ttsSupported,
+      listening,
+      speakerEnabled,
+      startListening,
+      stopListening,
+      toggleSpeaker,
+      speak,
+      cancelSpeech,
+    }),
+    [
+      micSupported,
+      ttsSupported,
+      listening,
+      speakerEnabled,
+      startListening,
+      stopListening,
+      toggleSpeaker,
+      speak,
+      cancelSpeech,
+    ],
+  );
 }

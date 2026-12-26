@@ -181,8 +181,8 @@ export function checkPlaceOrderAllowed(
   }
 
   if (latestPreview.requires_high_value_ack) {
-    const affirmativeCount = userTurnsAfter.filter((text) => isAffirmative(text)).length;
-    if (affirmativeCount < 2) {
+    const prevUserTurn = userTurnsAfter[userTurnsAfter.length - 2];
+    if (prevUserTurn === undefined || !isAffirmative(prevUserTurn)) {
       return {
         allowed: false,
         reason: "Order is above ₹2,000; ask the user to confirm the amount once more.",

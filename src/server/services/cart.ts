@@ -189,6 +189,10 @@ async function fetchDishAndRestaurant(
 }
 
 export async function addToCart(ctx: Ctx, input: AddToCartInput): Promise<CartView> {
+  if (input.quantity === 0) {
+    throw new ServiceError("VALIDATION_ERROR", "Quantity must be at least 1.");
+  }
+
   const { dish, restaurant } = await fetchDishAndRestaurant(input.dish_id);
 
   const dishViolations = checkDish(ctx.profile, dish, restaurant);

@@ -15,10 +15,11 @@ import type { Ctx } from "@/server/context";
 import { db } from "@/server/db";
 import { dishes as dishesTable, restaurants as restaurantsTable } from "@/server/db/schema";
 import { ServiceError } from "@/server/http";
-import type {
-  GetMenuOutput,
-  SearchRestaurantsInput,
-  SearchRestaurantsOutput,
+import {
+  CUISINES,
+  type GetMenuOutput,
+  type SearchRestaurantsInput,
+  type SearchRestaurantsOutput,
 } from "@/server/schemas";
 
 export interface CatalogRestaurant extends Restaurant {
@@ -73,6 +74,19 @@ const CUISINE_SYNONYMS: Array<[string, string]> = [
 ];
 
 const CUISINE_SYNONYM_MAP = new Map<string, string>(CUISINE_SYNONYMS);
+const CANONICAL_CUISINE_MAP = new Map<string, string>(
+  CUISINES.map((c) => [c.toLowerCase(), c]),
+);
+
+function mapCuisine(raw: string): string | null {
+  const normalized = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!normalized) return null;
+  return CANONICAL_CUISINE_MAP.get(normalized) ?? CUISINE_SYNONYM_MAP.get(normalized) ?? null;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
 
 interface ResolvedQuery {
   effectiveCuisine?: string;
@@ -279,7 +293,57 @@ export function filterCatalog(
     ...(input.exclude_allergens ?? []),
   ]);
 
-  const resolved = resolveQuery(input.query, input.cuisine);
+  const explicitCuisine = input.cuisine ? mapCuisine(input.cuisine) : undefined;
+  const maxPrice = input.max_price !== undefined ? Math.max(1, input.max_price) : undefined;
+  const minRating = input.min_rating !== undefined ? clamp(input.min_rating, 0, 5) : undefined;
+  const maxEta =
+    input.max_eta_minutes !== undefined ? clamp(input.max_eta_minutes, 1, 240) : undefined;
+  const minSpice = input.min_spice !== undefined ? clamp(input.min_spice, 1, 5) : undefined;
+  const maxSpice = input.max_spice !== undefined ? clamp(input.max_spice, 1, 5) : undefined;
+
+  // Unknown explicit cuisine returns empty results with valid-cuisine suggestions instead of a schema error.
+  if (input.cuisine && explicitCuisine === null) {
+    return {
+      restaurants: [],
+      applied_constraints: {
+        city: profile.city,
+        diet: profile.diet,
+        allergens: mergedAllergens,
+        include_closed: input.include_closed ?? false,
+        ...(input.query ? { query: input.query } : {}),
+        cuisine: input.cuisine,
+        ...(input.veg_only !== undefined ? { veg_only: input.veg_only } : {}),
+        ...(maxPrice !== undefined ? { max_price: maxPrice } : {}),
+        ...(minRating !== undefined ? { min_rating: minRating } : {}),
+        ...(maxEta !== undefined ? { max_eta_minutes: maxEta } : {}),
+        ...(minSpice !== undefined ? { min_spice: minSpice } : {}),
+        ...(maxSpice !== undefined ? { max_spice: maxSpice } : {}),
+      },
+      relaxation_suggestions: [
+        {
+          filter: "cuisine",
+          label: `Valid cuisines are: ${CUISINES.join(", ")}`,
+          matching_dishes: countDishes(
+            findMatchingDishes(cityRestaurants, dishesByRestaurant, {
+              profile,
+              mergedAllergens,
+              matchedCuisines: new Set(),
+              extraTokens: [],
+              veg_only: input.veg_only,
+              max_price: maxPrice,
+              min_rating: minRating,
+              max_eta_minutes: maxEta,
+              min_spice: minSpice,
+              max_spice: maxSpice,
+              include_closed: input.include_closed ?? false,
+            }),
+          ),
+        },
+      ],
+    };
+  }
+
+  const resolved = resolveQuery(input.query, explicitCuisine ?? undefined);
 
   const appliedConstraints: SearchRestaurantsOutput["applied_constraints"] = {
     city: profile.city,
@@ -289,13 +353,11 @@ export function filterCatalog(
     ...(input.query ? { query: input.query } : {}),
     ...(resolved.effectiveCuisine ? { cuisine: resolved.effectiveCuisine } : {}),
     ...(input.veg_only !== undefined ? { veg_only: input.veg_only } : {}),
-    ...(input.max_price !== undefined ? { max_price: input.max_price } : {}),
-    ...(input.min_rating !== undefined ? { min_rating: input.min_rating } : {}),
-    ...(input.max_eta_minutes !== undefined
-      ? { max_eta_minutes: input.max_eta_minutes }
-      : {}),
-    ...(input.min_spice !== undefined ? { min_spice: input.min_spice } : {}),
-    ...(input.max_spice !== undefined ? { max_spice: input.max_spice } : {}),
+    ...(maxPrice !== undefined ? { max_price: maxPrice } : {}),
+    ...(minRating !== undefined ? { min_rating: minRating } : {}),
+    ...(maxEta !== undefined ? { max_eta_minutes: maxEta } : {}),
+    ...(minSpice !== undefined ? { min_spice: minSpice } : {}),
+    ...(maxSpice !== undefined ? { max_spice: maxSpice } : {}),
   };
 
   // Only treat query as a restaurant-name lookup when it contains a digit (all dataset names end in a number) or exactly matches a known restaurant name.
@@ -326,11 +388,11 @@ export function filterCatalog(
     extraTokens: resolved.extraTokens,
     cuisine: resolved.effectiveCuisine,
     veg_only: input.veg_only,
-    max_price: input.max_price,
-    min_rating: input.min_rating,
-    max_eta_minutes: input.max_eta_minutes,
-    min_spice: input.min_spice,
-    max_spice: input.max_spice,
+    max_price: maxPrice,
+    min_rating: minRating,
+    max_eta_minutes: maxEta,
+    min_spice: minSpice,
+    max_spice: maxSpice,
     include_closed: input.include_closed ?? false,
   };
 
@@ -344,15 +406,15 @@ export function filterCatalog(
         filter: "cuisine",
         label: `drop cuisine filter (${resolved.effectiveCuisine})`,
       },
-      { key: "max_price", filter: "max_price", label: `remove max price (₹${input.max_price})` },
+      { key: "max_price", filter: "max_price", label: `remove max price (₹${maxPrice})` },
       {
         key: "max_eta_minutes",
         filter: "max_eta_minutes",
-        label: `remove max ETA (${input.max_eta_minutes} min)`,
+        label: `remove max ETA (${maxEta} min)`,
       },
-      { key: "min_spice", filter: "min_spice", label: `lower min spice (${input.min_spice})` },
-      { key: "max_spice", filter: "max_spice", label: `raise max spice (${input.max_spice})` },
-      { key: "min_rating", filter: "min_rating", label: `lower min rating (${input.min_rating})` },
+      { key: "min_spice", filter: "min_spice", label: `lower min spice (${minSpice})` },
+      { key: "max_spice", filter: "max_spice", label: `raise max spice (${maxSpice})` },
+      { key: "min_rating", filter: "min_rating", label: `lower min rating (${minRating})` },
       { key: "query", filter: "query", label: `broaden query ("${resolved.textQuery}")` },
     ];
 

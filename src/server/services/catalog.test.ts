@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import restaurantsJson from "../../../data/restaurants.json";
 import dishesJson from "../../../data/dishes.json";
-import { CITY_CENTRES, sanitizeDescription, type Profile } from "@/lib/policy";
+import { CITY_CENTRES, checkQuantity, sanitizeDescription, type Profile } from "@/lib/policy";
+import { AddToCartInputSchema, GetMenuInputSchema, SearchRestaurantsInputSchema } from "@/server/schemas";
 import {
   filterCatalog,
   type CatalogDish,
@@ -223,5 +224,59 @@ describe("filterCatalog", () => {
         ).toBe(true);
       }
     }
+  });
+
+  it("accepts limit 10 (and numeric string '10') and clamps to <= 5 restaurants", () => {
+    const parsed = SearchRestaurantsInputSchema.parse({ limit: 10 });
+    const parsedStr = SearchRestaurantsInputSchema.parse({ limit: "10" });
+    expect(parsed.limit).toBe(10);
+    expect(parsedStr.limit).toBe(10);
+
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "nonveg" }),
+      restaurants,
+      dishes,
+      parsed,
+    );
+    expect(result.restaurants.length).toBeGreaterThan(0);
+    expect(result.restaurants.length).toBeLessThanOrEqual(5);
+  });
+
+  it("returns empty with valid-cuisine relaxation_suggestions for unknown cuisine 'Mughlai'", () => {
+    const parsed = SearchRestaurantsInputSchema.parse({ cuisine: "Mughlai" });
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "veg" }),
+      restaurants,
+      dishes,
+      parsed,
+    );
+    expect(result.restaurants).toEqual([]);
+    expect(result.relaxation_suggestions?.length).toBeGreaterThan(0);
+    expect(result.relaxation_suggestions?.[0].label).toContain("South Indian");
+    expect(result.relaxation_suggestions?.[0].label).toContain("Desserts");
+  });
+
+  it("maps lowercase cuisine 'south indian' to canonical South Indian", () => {
+    const parsed = SearchRestaurantsInputSchema.parse({ cuisine: "south indian" });
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "veg" }),
+      restaurants,
+      dishes,
+      parsed,
+    );
+    expect(result.restaurants.length).toBeGreaterThan(0);
+    for (const r of result.restaurants) {
+      expect(r.cuisine).toBe("South Indian");
+    }
+  });
+
+  it("accepts quantity 25 in AddToCartInputSchema and rejects via policy checkQuantity as QUANTITY_LIMIT", () => {
+    const parsed = AddToCartInputSchema.parse({ dish_id: "d0769", quantity: "25" });
+    expect(parsed.dish_id).toBe("D0769");
+    expect(parsed.quantity).toBe(25);
+    expect(GetMenuInputSchema.parse({ restaurant_id: "r041" }).restaurant_id).toBe("R041");
+
+    const violations = checkQuantity(parsed.quantity, 0);
+    expect(violations[0]?.code).toBe("QUANTITY_LIMIT");
   });
 });
