@@ -2,7 +2,27 @@
 
 - Location coordinates (`lat`/`lng`) always use `CITY_CENTRES[city]` from `policy.ts`; user `address` is display text only (no geocoding).
 - `POST /api/eval/token` returns raw `{"token":"..."}` without the `{ok,data}` wrapper per SPEC §2.1.
-- `place_order` validates missing/empty `confirmation_id` as `INVALID_CONFIRMATION` (409) via `validateConfirmation()` so clients always see the policy error code.
+- `place_order` validates missing/empty `confirmation_id` as `INVALID_CONFIRMATION` (409) via `validateConfirmation()` so clients always see the policy error code. On MCP, `McpPlaceOrderInputSchema` marks `confirmation_id` required.
 - `search_restaurants` treats `query` as a restaurant lookup when it contains a digit or matches no dish name in the user's city, returning `not_found_hint` with up to 3 word-overlapping names (or top-rated 3 in the city).
 - `drizzle-orm/neon-serverless` WebSocket `Pool` is used instead of `neon-http` so `place_order` runs inside a single interactive transaction.
-- `drizzle.config.ts` loads `.env.local` first (Next.js convention) and falls back to `.env`.
+- `drizzle.config.ts` loads `.env.local` first (Next.js convention), falls back to `.env`, and prefers `DATABASE_URL_UNPOOLED` over `DATABASE_URL`.
+- `/mcp` uses `@modelcontextprotocol/sdk`'s `WebStandardStreamableHTTPServerTransport` directly (stateless, `sessionIdGenerator: undefined`, `enableJsonResponse: true`) instead of `mcp-handler`, so exact `/mcp` mounting, bearer-only auth (no cookies, 401 + `WWW-Authenticate: Bearer` before MCP processing), CORS headers, and Zod v4 `registerTool` schemas work with zero extra wrapper.
+- On MCP tool errors, `structuredContent` is omitted and `${code}: ${message}` is returned in `content[0].text` so the SDK's `outputSchema` validation never rejects error responses.
+- `APP_URL` must point to the production domain on Vercel (preview deployments may sit behind Vercel Authentication). Local dev uses `http://localhost:3000`.
+- Default Groq model: `llama-3.3-70b-versatile` (reliable multi-step tool calling on Groq). Fallback when `GOOGLE_GENERATIVE_AI_API_KEY` is set: `gemini-2.5-flash`.
+- AI SDK v7 notes: `convertToModelMessages()` is async; `streamText`/`generateText` use `stopWhen: stepCountIs(8)`; `streamText` returns `result.toUIMessageStreamResponse()`; `useChat` lives in `@ai-sdk/react` and uses `DefaultChatTransport` from `ai` with `sendMessage({ text })`, `regenerate()`, and `stop()`.
+- Next.js 16 `AGENTS.md` auto-generation disabled via `agentRules: false` and `experimental.agentUpgrade: false` in `next.config.ts`.
+
+## Connecting MCP Inspector
+
+1. Get a bearer token:
+   ```bash
+   curl -s -X POST http://localhost:3000/api/eval/token \
+     -H "Content-Type: application/json" \
+     -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+   ```
+2. Launch MCP Inspector:
+   ```bash
+   npx @modelcontextprotocol/inspector
+   ```
+3. Choose **Streamable HTTP**, set URL to `http://localhost:3000/mcp` (or `{APP_URL}/mcp`), add header `Authorization: Bearer <token>`, and click **Connect**.
