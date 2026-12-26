@@ -72,5 +72,9 @@ export function handleRouteError(err: unknown) {
   if (err instanceof ServiceError) {
     return fail(err.code, err.message, err.status, err.details);
   }
-  return fail("VALIDATION_ERROR", "Unexpected server error.", 500);
+  console.error("[api] unexpected error:", err);
+  return NextResponse.json(
+    { ok: false, error: { code: "INTERNAL_ERROR", message: "Unexpected server error." } },
+    { status: 500 },
+  );
 }
