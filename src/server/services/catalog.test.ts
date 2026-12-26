@@ -158,4 +158,70 @@ describe("filterCatalog", () => {
       }
     }
   });
+
+  it("Bengaluru veg, query 'sweet', max_price 200 returns non-empty Desserts <= 200", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "veg" }),
+      restaurants,
+      dishes,
+      { query: "sweet", max_price: 200 },
+    );
+    expect(result.restaurants.length).toBeGreaterThan(0);
+    expect(result.restaurants.length).toBeLessThanOrEqual(3);
+    for (const r of result.restaurants) {
+      expect(r.cuisine).toBe("Desserts");
+      expect(r.top_dishes.length).toBeLessThanOrEqual(3);
+      for (const d of r.top_dishes) {
+        expect(d.veg_type).toBe("veg");
+        expect(d.price).toBeLessThanOrEqual(200);
+      }
+    }
+  });
+
+  it("Bengaluru veg, query 'meetha' returns same results as 'sweet'", () => {
+    const profile = makeProfile({ city: "Bengaluru", diet: "veg" });
+    const sweet = filterCatalog(profile, restaurants, dishes, { query: "sweet", max_price: 200 });
+    const meetha = filterCatalog(profile, restaurants, dishes, { query: "meetha", max_price: 200 });
+    expect(meetha.restaurants).toEqual(sweet.restaurants);
+  });
+
+  it("Mumbai veg + soy allergy, query 'chinese' returns empty with relaxation_suggestions", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Mumbai", diet: "veg", allergens: ["soy"] }),
+      restaurants,
+      dishes,
+      { query: "chinese" },
+    );
+    expect(result.restaurants).toEqual([]);
+    expect(result.relaxation_suggestions).toBeDefined();
+    expect(result.relaxation_suggestions!.length).toBeGreaterThan(0);
+  });
+
+  it("Bengaluru, query 'Spice House 7' returns empty restaurants and not_found_hint", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Bengaluru", diet: "nonveg" }),
+      restaurants,
+      dishes,
+      { query: "Spice House 7" },
+    );
+    expect(result.restaurants).toEqual([]);
+    expect(result.not_found_hint).toBeDefined();
+    expect(result.not_found_hint!.length).toBeGreaterThan(0);
+  });
+
+  it("Pune, query 'paneer biryani' does not crash and matches paneer dishes or Biryani cuisine", () => {
+    const result = filterCatalog(
+      makeProfile({ city: "Pune", diet: "veg" }),
+      restaurants,
+      dishes,
+      { query: "paneer biryani" },
+    );
+    for (const r of result.restaurants) {
+      for (const d of r.top_dishes) {
+        expect(
+          d.name.toLowerCase().includes("paneer") || r.cuisine === "Biryani",
+        ).toBe(true);
+      }
+    }
+  });
 });

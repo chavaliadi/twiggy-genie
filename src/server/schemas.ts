@@ -92,12 +92,39 @@ const optNum = (desc: string, min: number, max: number) =>
 const optBool = (desc: string) =>
   z.boolean().nullish().transform((v) => v ?? undefined).describe(desc);
 
+export const CUISINES = [
+  "South Indian",
+  "North Indian",
+  "Chinese",
+  "Street Food",
+  "Healthy",
+  "Seafood",
+  "Biryani",
+  "Desserts",
+] as const;
+
+const CUISINE_BY_LOWER = new Map<string, (typeof CUISINES)[number]>(
+  CUISINES.map((c) => [c.toLowerCase(), c]),
+);
+
+const OptionalCuisineSchema = z
+  .preprocess((value) => {
+    if (value === null || value === undefined) return undefined;
+    if (typeof value !== "string") return value;
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    return CUISINE_BY_LOWER.get(trimmed.toLowerCase()) ?? trimmed;
+  }, z.enum(CUISINES).optional())
+  .describe(
+    `Cuisine filter. One of: ${CUISINES.join(", ")}`,
+  );
+
 export const SearchRestaurantsInputSchema = z.object({
   query: optStr(
-    "Dish name or restaurant name ONLY (do not put 'spicy', 'veg', 'cheap', 'fast' here — use min_spice, veg_only, max_price, max_eta_minutes instead)",
+    "Specific dish name or restaurant name ONLY (use cuisine for categories like desserts/Chinese/biryani, and min_spice/max_price/max_eta_minutes for adjectives)",
     120,
   ),
-  cuisine: optStr("Cuisine filter, e.g. South Indian, North Indian, Chinese", 80),
+  cuisine: OptionalCuisineSchema,
   veg_only: optBool("Set true to restrict results further to vegetarian dishes only"),
   max_price: optInt("Maximum price per dish in rupees", 1, 100000),
   min_rating: optNum("Minimum restaurant rating between 0 and 5", 0, 5),
@@ -118,10 +145,10 @@ export const SearchRestaurantsInputSchema = z.object({
     .number()
     .int()
     .min(1)
-    .max(10)
+    .max(5)
     .optional()
-    .default(10)
-    .describe("Maximum number of restaurants to return, 1-10"),
+    .default(3)
+    .describe("Maximum number of restaurants to return, 1-5 (default 3)"),
 });
 
 export const DishSummarySchema = z.object({

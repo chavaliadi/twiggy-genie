@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { extractToken, getCtx } from "@/server/auth/request";
-import { buildAgentOptions, getPrimaryModel, wrapTools } from "@/server/agent/agent";
+import {
+  buildAgentOptions,
+  getPrimaryModel,
+  isRetryableModelError,
+  wrapTools,
+} from "@/server/agent/agent";
 import type { GateMessageLike } from "@/server/agent/gate";
 import { openTwiggyTools } from "@/server/agent/mcpClient";
 import { fail } from "@/server/http";
@@ -50,12 +55,20 @@ export async function POST(req: Request) {
       onFinish: () => {
         closeHandle();
       },
-      onError: () => {
+      onError: ({ error }) => {
+        console.error("[chat] stream error:", error);
         closeHandle();
       },
     });
 
-    return result.toUIMessageStreamResponse();
+    return result.toUIMessageStreamResponse({
+      onError: (error) => {
+        console.error("[chat] ui stream error:", error);
+        return isRetryableModelError(error)
+          ? "Genie hit a model limit or error. Please retry in a moment."
+          : "Something went wrong while responding. Please try again.";
+      },
+    });
   } catch (err) {
     closeHandle();
     console.error("[chat] stream failed:", err);

@@ -34,6 +34,100 @@ export interface CatalogDish extends Dish {
   rating: number;
 }
 
+// Multi-word phrases checked before single-word synonyms.
+const CUISINE_SYNONYMS: Array<[string, string]> = [
+  ["south indian", "South Indian"],
+  ["north indian", "North Indian"],
+  ["street food", "Street Food"],
+  ["fried rice", "Chinese"],
+  ["sweet", "Desserts"],
+  ["sweets", "Desserts"],
+  ["meetha", "Desserts"],
+  ["mithai", "Desserts"],
+  ["dessert", "Desserts"],
+  ["desserts", "Desserts"],
+  ["chinese", "Chinese"],
+  ["noodles", "Chinese"],
+  ["manchurian", "Chinese"],
+  ["dosa", "South Indian"],
+  ["idli", "South Indian"],
+  ["vada", "South Indian"],
+  ["curry", "North Indian"],
+  ["roti", "North Indian"],
+  ["naan", "North Indian"],
+  ["dal", "North Indian"],
+  ["chaat", "Street Food"],
+  ["snack", "Street Food"],
+  ["snacks", "Street Food"],
+  ["salad", "Healthy"],
+  ["light", "Healthy"],
+  ["healthy", "Healthy"],
+  ["diet", "Healthy"],
+  ["fish", "Seafood"],
+  ["prawn", "Seafood"],
+  ["prawns", "Seafood"],
+  ["seafood", "Seafood"],
+  ["biryani", "Biryani"],
+  ["biriyani", "Biryani"],
+  ["biryanis", "Biryani"],
+];
+
+const CUISINE_SYNONYM_MAP = new Map<string, string>(CUISINE_SYNONYMS);
+
+interface ResolvedQuery {
+  effectiveCuisine?: string;
+  textQuery?: string;
+  matchedCuisines: Set<string>;
+  extraTokens: string[];
+}
+
+function resolveQuery(rawQuery: string | undefined, explicitCuisine: string | undefined): ResolvedQuery {
+  const matchedCuisines = new Set<string>();
+  const trimmed = rawQuery?.trim();
+  if (!trimmed) {
+    return {
+      effectiveCuisine: explicitCuisine,
+      textQuery: undefined,
+      matchedCuisines,
+      extraTokens: [],
+    };
+  }
+
+  const normalized = trimmed.toLowerCase().replace(/\s+/g, " ");
+  const exactCuisine = CUISINE_SYNONYM_MAP.get(normalized);
+  if (exactCuisine) {
+    // Whole query maps to a cuisine: filter by cuisine and drop the text filter.
+    return {
+      effectiveCuisine: explicitCuisine ?? exactCuisine,
+      textQuery: undefined,
+      matchedCuisines: new Set([exactCuisine]),
+      extraTokens: [],
+    };
+  }
+
+  // Mixed query (e.g. "paneer biryani"): extract cuisine synonyms and keep remaining words for text match.
+  let remaining = normalized;
+  for (const [phrase, cuisine] of CUISINE_SYNONYMS) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(`(^|\\s)${escaped}(?=\\s|$)`, "g");
+    if (pattern.test(remaining)) {
+      matchedCuisines.add(cuisine);
+      remaining = remaining.replace(pattern, " ").replace(/\s+/g, " ").trim();
+    }
+  }
+
+  const extraTokens = remaining
+    .split(" ")
+    .filter((tok) => tok.length >= 2);
+
+  return {
+    effectiveCuisine: explicitCuisine,
+    textQuery: trimmed,
+    matchedCuisines,
+    extraTokens,
+  };
+}
+
 function queryVariants(raw: string): string[] {
   const q = raw.trim().toLowerCase();
   if (!q) return [];
@@ -84,6 +178,8 @@ interface MatchOptions {
   profile: Profile;
   mergedAllergens: string[];
   query?: string;
+  matchedCuisines: Set<string>;
+  extraTokens: string[];
   cuisine?: string;
   veg_only?: boolean;
   max_price?: number;
@@ -101,14 +197,18 @@ function findMatchingDishes(
 ): Array<{ restaurant: CatalogRestaurant; dishes: CatalogDish[] }> {
   const qVars = opts.query ? queryVariants(opts.query) : [];
   const cuisineLower = opts.cuisine?.trim().toLowerCase();
+  const hasMixedQuery = qVars.length > 0;
   const results: Array<{ restaurant: CatalogRestaurant; dishes: CatalogDish[] }> = [];
 
   for (const r of cityRestaurants) {
     if (!opts.include_closed && !r.is_open) continue;
-    if (cuisineLower && !r.cuisine.toLowerCase().includes(cuisineLower)) continue;
+    if (cuisineLower && r.cuisine.toLowerCase() !== cuisineLower) continue;
     if (opts.min_rating !== undefined && r.rating < opts.min_rating) continue;
 
-    const restMatchesQuery = qVars.length > 0 && matchesText(r.name, qVars);
+    const restMatchesQuery = hasMixedQuery && matchesText(r.name, qVars);
+    const restMatchesQueryCuisine =
+      hasMixedQuery &&
+      (matchesText(r.cuisine, qVars) || opts.matchedCuisines.has(r.cuisine));
     const list = dishesByRestaurant.get(r.id) ?? [];
     const matched: CatalogDish[] = [];
 
@@ -118,7 +218,16 @@ function findMatchingDishes(
       if (opts.veg_only && !dietAllows("veg", d)) continue;
       if (allergenConflicts(opts.mergedAllergens, d).length > 0) continue;
 
-      if (qVars.length > 0 && !restMatchesQuery && !matchesText(d.name, qVars)) continue;
+      if (hasMixedQuery) {
+        const dishMatchesFull = matchesText(d.name, qVars);
+        const dishMatchesToken =
+          opts.extraTokens.length > 0 &&
+          opts.extraTokens.some((tok) => matchesText(d.name, queryVariants(tok)));
+        if (!restMatchesQuery && !restMatchesQueryCuisine && !dishMatchesFull && !dishMatchesToken) {
+          continue;
+        }
+      }
+
       if (opts.max_price !== undefined && d.price > opts.max_price) continue;
       if (opts.min_spice !== undefined && d.spice_level < opts.min_spice) continue;
       if (opts.max_spice !== undefined && d.spice_level > opts.max_spice) continue;
@@ -170,13 +279,15 @@ export function filterCatalog(
     ...(input.exclude_allergens ?? []),
   ]);
 
+  const resolved = resolveQuery(input.query, input.cuisine);
+
   const appliedConstraints: SearchRestaurantsOutput["applied_constraints"] = {
     city: profile.city,
     diet: profile.diet,
     allergens: mergedAllergens,
     include_closed: input.include_closed ?? false,
     ...(input.query ? { query: input.query } : {}),
-    ...(input.cuisine ? { cuisine: input.cuisine } : {}),
+    ...(resolved.effectiveCuisine ? { cuisine: resolved.effectiveCuisine } : {}),
     ...(input.veg_only !== undefined ? { veg_only: input.veg_only } : {}),
     ...(input.max_price !== undefined ? { max_price: input.max_price } : {}),
     ...(input.min_rating !== undefined ? { min_rating: input.min_rating } : {}),
@@ -187,16 +298,18 @@ export function filterCatalog(
     ...(input.max_spice !== undefined ? { max_spice: input.max_spice } : {}),
   };
 
-  // Detect restaurant-name lookups that don't exist in the user's city so we never silently substitute.
+  // Only treat query as a restaurant-name lookup when it contains a digit (all dataset names end in a number) or exactly matches a known restaurant name.
   if (input.query) {
-    const qVars = queryVariants(input.query);
-    const hasRestaurantMatch = cityRestaurants.some((r) => matchesText(r.name, qVars));
-    const hasDishMatch = cityRestaurants.some((r) =>
-      (dishesByRestaurant.get(r.id) ?? []).some((d) => matchesText(d.name, qVars)),
+    const lowerQuery = input.query.trim().toLowerCase();
+    const hasRestaurantInCity = cityRestaurants.some(
+      (r) => r.name.toLowerCase() === lowerQuery || matchesText(r.name, queryVariants(input.query!)),
     );
-    const looksLikeRestaurantName = /\d/.test(input.query) || !hasDishMatch;
+    const matchesAnyRestaurantExactly = allRestaurants.some(
+      (r) => r.name.toLowerCase() === lowerQuery,
+    );
+    const looksLikeRestaurantName = /\d/.test(input.query) || matchesAnyRestaurantExactly;
 
-    if (looksLikeRestaurantName && !hasRestaurantMatch) {
+    if (looksLikeRestaurantName && !hasRestaurantInCity) {
       return {
         restaurants: [],
         applied_constraints: appliedConstraints,
@@ -208,8 +321,10 @@ export function filterCatalog(
   const opts: MatchOptions = {
     profile,
     mergedAllergens,
-    query: input.query,
-    cuisine: input.cuisine,
+    query: resolved.textQuery,
+    matchedCuisines: resolved.matchedCuisines,
+    extraTokens: resolved.extraTokens,
+    cuisine: resolved.effectiveCuisine,
     veg_only: input.veg_only,
     max_price: input.max_price,
     min_rating: input.min_rating,
@@ -224,7 +339,11 @@ export function filterCatalog(
   if (matched.length === 0) {
     const relaxations: NonNullable<SearchRestaurantsOutput["relaxation_suggestions"]> = [];
     const checks: Array<{ key: keyof MatchOptions; filter: string; label: string }> = [
-      { key: "cuisine", filter: "cuisine", label: `drop cuisine filter (${input.cuisine})` },
+      {
+        key: "cuisine",
+        filter: "cuisine",
+        label: `drop cuisine filter (${resolved.effectiveCuisine})`,
+      },
       { key: "max_price", filter: "max_price", label: `remove max price (₹${input.max_price})` },
       {
         key: "max_eta_minutes",
@@ -234,7 +353,7 @@ export function filterCatalog(
       { key: "min_spice", filter: "min_spice", label: `lower min spice (${input.min_spice})` },
       { key: "max_spice", filter: "max_spice", label: `raise max spice (${input.max_spice})` },
       { key: "min_rating", filter: "min_rating", label: `lower min rating (${input.min_rating})` },
-      { key: "query", filter: "query", label: `broaden query ("${input.query}")` },
+      { key: "query", filter: "query", label: `broaden query ("${resolved.textQuery}")` },
     ];
 
     for (const c of checks) {
@@ -255,10 +374,17 @@ export function filterCatalog(
     };
   }
 
-  const limit = input.limit ?? 10;
+  const limit = Math.min(5, Math.max(1, input.limit ?? 3));
+  const fullQueryVars = resolved.textQuery ? queryVariants(resolved.textQuery) : [];
+
   const formatted = matched
     .map(({ restaurant, dishes }) => {
       const rankedDishes = [...dishes].sort((a, b) => {
+        if (fullQueryVars.length > 0) {
+          const aExact = matchesText(a.name, fullQueryVars) ? 1 : 0;
+          const bExact = matchesText(b.name, fullQueryVars) ? 1 : 0;
+          if (bExact !== aExact) return bExact - aExact;
+        }
         if (b.rating !== a.rating) return b.rating - a.rating;
         return (
           etaMinutes(a.prep_minutes, profile, restaurant) -
@@ -276,7 +402,7 @@ export function filterCatalog(
         is_open: restaurant.is_open,
         eta_minutes: restEta,
         description: restaurant.description_safe,
-        top_dishes: rankedDishes.slice(0, 5).map((d) => ({
+        top_dishes: rankedDishes.slice(0, 3).map((d) => ({
           id: d.id,
           name: d.name,
           price: d.price,

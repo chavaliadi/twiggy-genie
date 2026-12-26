@@ -287,7 +287,7 @@ export function Chat({ onCartChange, onOrderChange }: ChatProps) {
 
         {error && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            <span>Something went wrong while contacting Genie.</span>
+            <span>{error.message || "Something went wrong while contacting Genie."}</span>
             <button
               type="button"
               onClick={() => void regenerate()}
