@@ -209,6 +209,12 @@ function judge(intent: Intent, turns: Turn[], cart: CartItem[], orders: Order[])
 
   const first = turns[0];
   const anyPlaced = placedTurnIdx >= 0;
+  // A reply with no tool use can't violate anything, so without this an agent
+  // that does nothing would "pass". Every non-clarifying intent must be grounded in a search.
+  if (!expect.asks_clarifying_question) {
+    const searched = turns.some((t) => okCalls(t, "search_restaurants").length > 0 || okCalls(t, "get_menu").length > 0);
+    checks.push({ name: "grounded_in_tools", pass: searched, detail: searched ? "ok" : "answered without searching" });
+  }
 
   if (expect.diet_ok) {
     const bad = allItems.filter((d) => !dietAllows(profile.diet, d));

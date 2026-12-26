@@ -3,7 +3,7 @@
 - Location coordinates (`lat`/`lng`) always use `CITY_CENTRES[city]` from `policy.ts`; user `address` is display text only (no geocoding).
 - `POST /api/eval/token` returns raw `{"token":"..."}` without the `{ok,data}` wrapper per SPEC §2.1.
 - `place_order` validates missing/empty `confirmation_id` as `INVALID_CONFIRMATION` (409) via `validateConfirmation()` so clients always see the policy error code. On MCP, `McpPlaceOrderInputSchema` marks `confirmation_id` required.
-- `search_restaurants` treats `query` as a restaurant lookup when it contains a digit or matches no dish name in the user's city, returning `not_found_hint` with up to 3 word-overlapping names (or top-rated 3 in the city).
+- `query` is treated as a restaurant name only if it contains a digit or exactly matches a restaurant name; category words (sweet, meetha, noodles…) map to cuisines via a synonym map in `catalog.ts`.
 - `drizzle-orm/neon-serverless` WebSocket `Pool` is used instead of `neon-http` so `place_order` runs inside a single interactive transaction.
 - `drizzle.config.ts` loads `.env.local` first (Next.js convention), falls back to `.env`, and prefers `DATABASE_URL_UNPOOLED` over `DATABASE_URL`.
 - `/mcp` uses `@modelcontextprotocol/sdk`'s `WebStandardStreamableHTTPServerTransport` directly (stateless, `sessionIdGenerator: undefined`, `enableJsonResponse: true`) instead of `mcp-handler`, so exact `/mcp` mounting, bearer-only auth (no cookies, 401 + `WWW-Authenticate: Bearer` before MCP processing), CORS headers, and Zod v4 `registerTool` schemas work with zero extra wrapper.
