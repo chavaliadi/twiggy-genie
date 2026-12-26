@@ -112,6 +112,7 @@ The prompt rule: **act** when the request plus the profile narrows to a clear pi
 | Decision | Why | Trade-off |
 |---|---|---|
 | One Next.js app on Vercel | one deploy, one domain for `/api/eval/token` and `/mcp`, no cold-start sleep like free container hosts | API and UI scale together |
+| Neon HTTP driver for queries + per-call WebSocket `Pool` for transactions | stateless HTTPS fetches never hang when Vercel freezes a function; interactive transactions still get real ACID semantics via a short-lived `Pool` ended in `finally` | slightly higher latency on transactional writes |
 | Stateless MCP (new server per request) | works on serverless; no session store | no server-initiated notifications |
 | Genie talks to its own `/mcp` over HTTP | proves "same tools", guardrails exercised by every chat | one extra network hop per tool call |
 | Order status derived from time since `placed_at` | no background worker or cron on serverless; easy to test | status changes are computed on read |

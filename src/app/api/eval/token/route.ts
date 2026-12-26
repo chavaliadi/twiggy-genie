@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { CITY_CENTRES, normaliseAllergenList, normaliseCity } from "@/lib/policy";
 import { createToken } from "@/server/auth/tokens";
-import { db } from "@/server/db";
+import { withTransaction } from "@/server/db";
 import { profiles, users } from "@/server/db/schema";
 import { fail, handleRouteError, parseBody } from "@/server/http";
 import { EvalTokenInputSchema } from "@/server/schemas";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const centre = CITY_CENTRES[city];
     const email = `eval+${randomUUID()}@twiggy.test`;
 
-    const user = await db.transaction(async (tx) => {
+    const user = await withTransaction(async (tx) => {
       const [created] = await tx
         .insert(users)
         .values({

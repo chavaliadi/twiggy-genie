@@ -13,7 +13,7 @@ import {
   validateConfirmation,
 } from "@/lib/policy";
 import type { Ctx } from "@/server/context";
-import { db } from "@/server/db";
+import { db, withTransaction } from "@/server/db";
 import {
   cartItems,
   carts,
@@ -93,7 +93,7 @@ export async function placeOrder(
 ): Promise<PlaceOrderOutput> {
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  return withTransaction(async (tx) => {
     const preview = input.confirmation_id
       ? ((
           await tx

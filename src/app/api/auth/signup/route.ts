@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { CITY_CENTRES, normaliseAllergenList, normaliseCity } from "@/lib/policy";
 import { setSessionCookie } from "@/server/auth/cookies";
 import { createToken } from "@/server/auth/tokens";
-import { db } from "@/server/db";
+import { db, withTransaction } from "@/server/db";
 import { profiles, users } from "@/server/db/schema";
 import { fail, handleRouteError, ok, parseBody } from "@/server/http";
 import { SignupInputSchema } from "@/server/schemas";
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     const centre = CITY_CENTRES[city];
     const address = parsed.data.address ?? `${city} Centre`;
 
-    const user = await db.transaction(async (tx) => {
+    const user = await withTransaction(async (tx) => {
       const [created] = await tx
         .insert(users)
         .values({

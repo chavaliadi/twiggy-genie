@@ -10,7 +10,7 @@ import {
   type Restaurant,
 } from "@/lib/policy";
 import type { Ctx } from "@/server/context";
-import { db } from "@/server/db";
+import { db, withTransaction, type DbExecutor } from "@/server/db";
 import {
   cartItems,
   carts,
@@ -27,7 +27,7 @@ export interface LoadedCart {
 
 export async function loadCartForUser(
   userId: string,
-  executor: Pick<typeof db, "select"> = db,
+  executor: DbExecutor = db,
 ): Promise<LoadedCart> {
   const [cart] = await executor
     .select({ restaurant_id: carts.restaurant_id })
@@ -200,7 +200,7 @@ export async function addToCart(ctx: Ctx, input: AddToCartInput): Promise<CartVi
     throw new ServiceError(dishViolations[0].code, dishViolations[0].message, dishViolations);
   }
 
-  await db.transaction(async (tx) => {
+  await withTransaction(async (tx) => {
     const loaded = await loadCartForUser(ctx.userId, tx);
     const hasDifferentRestaurant =
       loaded.restaurant !== null &&
@@ -258,7 +258,7 @@ export async function updateCartItem(
   ctx: Ctx,
   input: UpdateCartItemInput,
 ): Promise<CartView> {
-  await db.transaction(async (tx) => {
+  await withTransaction(async (tx) => {
     const loaded = await loadCartForUser(ctx.userId, tx);
     const existing = loaded.lines.find((l) => l.dish.id === input.dish_id);
     if (!existing) {
@@ -318,7 +318,7 @@ export async function updateCartItem(
 }
 
 export async function clearCart(ctx: Ctx): Promise<CartView> {
-  await db.transaction(async (tx) => {
+  await withTransaction(async (tx) => {
     await tx.delete(cartItems).where(eq(cartItems.user_id, ctx.userId));
     await tx
       .insert(carts)
