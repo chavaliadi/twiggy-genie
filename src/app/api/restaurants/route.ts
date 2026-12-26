@@ -35,7 +35,7 @@ export const GET = withCtx(async (req, ctx) => {
     max_spice: parseNumber(sp.get("max_spice")),
     exclude_allergens: excludeParams,
     include_closed: parseBoolean(sp.get("include_closed")) ?? false,
-    limit: parseNumber(sp.get("limit")) ?? 10,
+    limit: parseNumber(sp.get("limit")),
   };
 
   const parsed = SearchRestaurantsInputSchema.safeParse(raw);
