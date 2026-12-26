@@ -3,22 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { TrackOrderOutput } from "@/server/schemas";
-
-const STEPS = [
-  "PLACED",
-  "ACCEPTED",
-  "PREPARING",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-] as const;
-
-const STEP_LABELS: Record<string, string> = {
-  PLACED: "Placed",
-  ACCEPTED: "Accepted",
-  PREPARING: "Preparing",
-  OUT_FOR_DELIVERY: "On the way",
-  DELIVERED: "Delivered",
-};
+import { OrderStepper } from "./OrderStepper";
 
 export function OrderCard({ refreshKey }: { refreshKey: number }) {
   const [order, setOrder] = useState<TrackOrderOutput | null>(null);
@@ -93,36 +78,12 @@ export function OrderCard({ refreshKey }: { refreshKey: number }) {
             <span className="font-semibold text-zinc-900">₹{order.total}</span>
           </div>
 
-          {order.status === "CANCELLED" ? (
-            <div className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700">
-              Cancelled
-            </div>
-          ) : (
-            <>
-              <ol className="space-y-1.5">
-                {STEPS.map((step, idx) => {
-                  const currentIdx = STEPS.indexOf(order.status as (typeof STEPS)[number]);
-                  const done = currentIdx >= idx;
-                  return (
-                    <li key={step} className="flex items-center gap-2 text-xs">
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full ${
-                          done ? "bg-emerald-600" : "bg-zinc-200"
-                        }`}
-                      />
-                      <span className={done ? "font-medium text-zinc-900" : "text-zinc-400"}>
-                        {STEP_LABELS[step]}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-              {order.status !== "DELIVERED" && (
-                <p className="text-xs text-zinc-600">
-                  About {order.eta_remaining_minutes} min remaining
-                </p>
-              )}
-            </>
+          <OrderStepper status={order.status} />
+
+          {order.status !== "DELIVERED" && order.status !== "CANCELLED" && (
+            <p className="text-xs text-zinc-600">
+              About {order.eta_remaining_minutes} min remaining
+            </p>
           )}
 
           {(order.status === "PLACED" || order.status === "ACCEPTED") && (

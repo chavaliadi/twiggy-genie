@@ -4,6 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { unwrapToolOutput } from "./helpers";
+import { LiveOrderTracker } from "./LiveOrderTracker";
 import { PreviewCard } from "./PreviewCard";
 import { ToolChip } from "./ToolChip";
 
@@ -266,14 +267,22 @@ export function Chat({ onCartChange, onOrderChange }: ChatProps) {
                           />
                         )}
                         {placedData && (
-                          <div className="my-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                            <div className="font-semibold">
-                              Order placed · {String(placedData.order_id)}
+                          <div className="my-2">
+                            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                              <div className="font-semibold">
+                                Order placed · {String(placedData.order_id)}
+                              </div>
+                              <div className="mt-0.5 text-emerald-800">
+                                ₹{String(placedData.total)} · {String(placedData.eta_minutes)}{" "}
+                                min ETA
+                              </div>
                             </div>
-                            <div className="mt-0.5 text-emerald-800">
-                              ₹{String(placedData.total)} · {String(placedData.eta_minutes)}{" "}
-                              min ETA
-                            </div>
+                            <LiveOrderTracker
+                              orderId={String(placedData.order_id)}
+                              initialStatus={String(placedData.status ?? "PLACED")}
+                              initialEta={Number(placedData.eta_minutes ?? 0)}
+                              onStatusChange={onOrderChange}
+                            />
                           </div>
                         )}
                       </div>

@@ -76,7 +76,7 @@ Every tool has typed zod input **and** output schemas. Errors come back as `isEr
 | M6 Evals with results | ✅ | `scripts/eval.ts`, results below |
 | G1 Streaming + readable tool trace | ✅ | `Chat.tsx`, `ToolChip.tsx` |
 | G2 Preference memory ("your usual") | ✅ | `src/server/services/profile.ts`, `get_profile` |
-| G3 Live order tracking | Partial: tracker card polls every 5s (not pushed into the chat yet) | `OrderCard.tsx` |
+| G3 Live order tracking | ✅ | SSE into chat (`LiveOrderTracker.tsx`, `/api/orders/[id]/stream`) + `OrderCard.tsx` fallback |
 | Bonus: Hinglish | ✅ | prompt + synonym map ("meetha", "mithai") |
 | Bonus: Voice | ⏳ | |
 | Bonus: time-of-day suggestions | ✅ | meal slot in the system prompt |
