@@ -54,6 +54,15 @@ export function isToolResultOk(result: unknown): boolean {
   return true;
 }
 
+function unwrapMcpResultForLog(result: unknown): unknown {
+  if (!result || typeof result !== "object") return result;
+  const r = result as { isError?: boolean; structuredContent?: unknown };
+  if (!r.isError && r.structuredContent && typeof r.structuredContent === "object") {
+    return r.structuredContent;
+  }
+  return result;
+}
+
 export function wrapTools(
   mcpTools: ToolSet,
   messages: GateMessageLike[],
@@ -109,7 +118,7 @@ export function wrapTools(
             name,
             args: sanitizedArgs,
             ok: isToolResultOk(result),
-            result,
+            result: unwrapMcpResultForLog(result),
             ms: Date.now() - started,
           });
           return result;
@@ -123,7 +132,7 @@ export function wrapTools(
           name,
           args,
           ok: isToolResultOk(result),
-          result,
+          result: unwrapMcpResultForLog(result),
           ms: Date.now() - started,
         });
         return result;
