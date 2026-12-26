@@ -75,7 +75,7 @@ Every tool has typed zod input **and** output schemas. Errors come back as `isEr
 | M5 Guardrails in code | ✅ | `src/lib/policy.ts`, `src/server/agent/gate.ts` |
 | M6 Evals with results | ✅ | `scripts/eval.ts`, results below |
 | G1 Streaming + readable tool trace | ✅ | `Chat.tsx`, `ToolChip.tsx` |
-| G2 Preference memory ("your usual") | ⏳ | |
+| G2 Preference memory ("your usual") | ✅ | `src/server/services/profile.ts`, `get_profile` |
 | G3 Live order tracking | Partial: tracker card polls every 5s (not pushed into the chat yet) | `OrderCard.tsx` |
 | Bonus: Hinglish | ✅ | prompt + synonym map ("meetha", "mithai") |
 | Bonus: Voice | ⏳ | |

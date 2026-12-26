@@ -54,8 +54,23 @@ export const ProfileOutputSchema = z.object({
   address: z.string(),
 });
 
+export const UsualDishSchema = z.object({
+  dish_id: z.string(),
+  name: z.string(),
+  price: z.number().int(),
+  allowed: z.boolean(),
+  blocked_reason: z.string().optional(),
+});
+
+export const UsualOrderSchema = z.object({
+  restaurant_id: z.string(),
+  restaurant_name: z.string(),
+  order_count: z.number().int().positive(),
+  top_dishes: z.array(UsualDishSchema),
+});
+
 export const ProfileWithUsualOutputSchema = ProfileOutputSchema.extend({
-  usual: z.null(),
+  usual: UsualOrderSchema.nullable(),
 });
 
 const DIET_ALIASES: Record<string, string> = {
