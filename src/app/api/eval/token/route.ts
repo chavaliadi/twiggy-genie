@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { CITY_CENTRES, normaliseAllergenList, normaliseCity } from "@/lib/policy";
-import { createToken } from "@/server/auth/tokens";
-import { withTransaction } from "@/server/db";
-import { profiles, users } from "@/server/db/schema";
+import { prepareToken } from "@/server/auth/tokens";
+import { db } from "@/server/db";
+import { apiTokens, profiles, users } from "@/server/db/schema";
 import { fail, handleRouteError, parseBody } from "@/server/http";
 import { EvalTokenInputSchema } from "@/server/schemas";
 
@@ -23,20 +23,19 @@ export async function POST(req: Request) {
 
     const allergens = normaliseAllergenList(parsed.data.allergens);
     const centre = CITY_CENTRES[city];
-    const email = `eval+${randomUUID()}@twiggy.test`;
+    const userId = randomUUID();
+    const email = `eval+${userId}@twiggy.test`;
+    const { token, tokenHash, expiresAt } = prepareToken("eval");
 
-    const user = await withTransaction(async (tx) => {
-      const [created] = await tx
-        .insert(users)
-        .values({
-          email,
-          password_hash: null,
-          name: "Eval User",
-        })
-        .returning({ id: users.id });
-
-      await tx.insert(profiles).values({
-        user_id: created.id,
+    await db.batch([
+      db.insert(users).values({
+        id: userId,
+        email,
+        password_hash: null,
+        name: "Eval User",
+      }),
+      db.insert(profiles).values({
+        user_id: userId,
         diet: parsed.data.diet,
         allergens,
         budget: parsed.data.budget,
@@ -44,12 +43,16 @@ export async function POST(req: Request) {
         address: `${city} Centre`,
         lat: centre.lat,
         lng: centre.lng,
-      });
+      }),
+      db.insert(apiTokens).values({
+        id: randomUUID(),
+        user_id: userId,
+        token_hash: tokenHash,
+        kind: "eval",
+        expires_at: expiresAt,
+      }),
+    ]);
 
-      return created;
-    });
-
-    const token = await createToken(user.id, "eval");
     // SPEC §2.1: raw {"token":"..."} without the { ok, data } envelope.
     return NextResponse.json({ token }, { status: 200 });
   } catch (err) {

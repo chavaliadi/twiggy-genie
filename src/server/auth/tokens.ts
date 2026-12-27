@@ -13,19 +13,31 @@ export function hashToken(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
+export function prepareToken(kind: TokenKind): {
+  token: string;
+  tokenHash: string;
+  expiresAt: Date | null;
+} {
+  const token = randomBytes(32).toString("base64url");
+  return {
+    token,
+    tokenHash: hashToken(token),
+    expiresAt:
+      kind === "session" ? new Date(Date.now() + SESSION_TTL_SECONDS * 1000) : null,
+  };
+}
+
 export async function createToken(userId: string, kind: TokenKind): Promise<string> {
-  const raw = randomBytes(32).toString("base64url");
-  const expiresAt =
-    kind === "session" ? new Date(Date.now() + SESSION_TTL_SECONDS * 1000) : null;
+  const { token, tokenHash, expiresAt } = prepareToken(kind);
 
   await db.insert(apiTokens).values({
     user_id: userId,
-    token_hash: hashToken(raw),
+    token_hash: tokenHash,
     kind,
     expires_at: expiresAt,
   });
 
-  return raw;
+  return token;
 }
 
 export async function deleteToken(raw: string): Promise<void> {
