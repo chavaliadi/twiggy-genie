@@ -31,6 +31,7 @@ export interface RunGenieResult {
 export async function runGenie(args: {
   token: string;
   messages: GenieInputMessage[];
+  maxRetries?: number;
 }): Promise<RunGenieResult> {
   const ctx = await userFromToken(args.token);
   if (!ctx) {
@@ -55,10 +56,11 @@ export async function runGenie(args: {
         ...shared,
         model: primary.model,
         messages: args.messages as ModelMessage[],
+        maxRetries: args.maxRetries,
       });
     } catch (err) {
       const fallback = getFallbackModel();
-      if (!fallback || !isRetryableModelError(err)) {
+      if (args.maxRetries === 0 || !fallback || !isRetryableModelError(err)) {
         throw err;
       }
       modelUsed = fallback.modelId;
@@ -67,6 +69,7 @@ export async function runGenie(args: {
         ...shared,
         model: fallback.model,
         messages: args.messages as ModelMessage[],
+        maxRetries: args.maxRetries,
       });
     }
 

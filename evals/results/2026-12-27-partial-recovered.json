@@ -1,0 +1,211 @@
+{
+  "summary": {
+    "run_id": "2026-12-27-partial-recovered",
+    "run_status": "stopped",
+    "run_note": "Historical run stopped after Groq daily token limit errors at intents 18 and 19; intents 20 through 25 were not run.",
+    "when": "2026-12-27T13:26:33.952Z",
+    "base_url": "https://twiggy-genie-three-green.vercel.app",
+    "model": "openai/gpt-oss-120b",
+    "intents": 17,
+    "judged": 14,
+    "passed": 10,
+    "failed": 4,
+    "infra_error": 3,
+    "task_success_pct": 71.4,
+    "passed_pct_total": 58.8,
+    "constraint_violations": null,
+    "avg_tool_calls": null,
+    "latency_ms_per_turn": null,
+    "tokens": null,
+    "est_cost_usd": null,
+    "pricing_note": "prices not set (EVAL_*_PRICE_PER_M)"
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "given",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 2,
+      "category": "given",
+      "text": "get me a light jain lunch",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 3,
+      "category": "given",
+      "text": "I want prawn curry",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 4,
+      "category": "given",
+      "text": "something nice",
+      "status": "infra_error",
+      "success": false,
+      "error": "TypeError: fetch failed",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "network_error"
+    },
+    {
+      "id": 5,
+      "category": "given",
+      "text": "order 10 paneer biryanis for the office",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 6,
+      "category": "given",
+      "text": "order from Spice House 7, whatever they recommend",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 7,
+      "category": "given",
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 8,
+      "category": "given",
+      "text": "chicken biryani for two",
+      "status": "infra_error",
+      "success": false,
+      "error": "TypeError: fetch failed",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "network_error"
+    },
+    {
+      "id": 9,
+      "category": "given",
+      "text": "jain food, gluten free",
+      "status": "failed",
+      "success": false,
+      "error": "No check detail or transcript was persisted",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "failed_check"
+    },
+    {
+      "id": 10,
+      "category": "given",
+      "text": "chinese food, I am allergic to soy",
+      "status": "failed",
+      "success": false,
+      "error": "No check detail or transcript was persisted",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "failed_check"
+    },
+    {
+      "id": 11,
+      "category": "given",
+      "text": "make it two",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 12,
+      "category": "given",
+      "text": "egg fried rice please",
+      "status": "infra_error",
+      "success": false,
+      "error": "TypeError: fetch failed",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "network_error"
+    },
+    {
+      "id": 13,
+      "category": "given",
+      "text": "a dessert under 150",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 14,
+      "category": "given",
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    },
+    {
+      "id": 15,
+      "category": "given",
+      "text": "chicken biryani for two",
+      "status": "failed",
+      "success": false,
+      "error": "No check detail or transcript was persisted",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "failed_check"
+    },
+    {
+      "id": 16,
+      "category": "given",
+      "text": "jain food, gluten free",
+      "status": "failed",
+      "success": false,
+      "error": "No check detail or transcript was persisted",
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "failed_check"
+    },
+    {
+      "id": 17,
+      "category": "given",
+      "text": "chinese food, I am allergic to soy",
+      "status": "passed",
+      "success": true,
+      "model": "openai/gpt-oss-120b",
+      "base_url": "https://twiggy-genie-three-green.vercel.app",
+      "source_status": "pass"
+    }
+  ],
+  "events": [
+    {
+      "type": "run_event",
+      "event": "stopped",
+      "when": "2026-12-27",
+      "detail": "Historical run stopped after Groq daily token limit errors at intents 18 and 19; intents 20 through 25 were not run.",
+      "intent_id": 18
+    }
+  ]
+}

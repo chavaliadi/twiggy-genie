@@ -1,22 +1,39 @@
-# Partial live eval results
+# Eval results (2026-12-27T13:26:33.952Z)
 
-Date: 2026-12-27
-Model: `openai/gpt-oss-120b`
-Base URL: `https://twiggy-genie-three-green.vercel.app`
-Delay: `EVAL_DELAY_MS=6000`
-Pricing used: $0.33 per million input tokens and $0.71 per million output tokens, [Groq GPT OSS 120B pricing](https://console.groq.com/docs/model/openai/gpt-oss-120b)
+Run: `2026-12-27-partial-recovered` · Model: `openai/gpt-oss-120b` · Base: https://twiggy-genie-three-green.vercel.app
+Run state: stopped, Historical run stopped after Groq daily token limit errors at intents 18 and 19; intents 20 through 25 were not run.
 
-The required `--set given --limit 25` run was attempted but stopped after Groq rejected intents 18 and 19 for its 200,000 token daily limit. IDs 1–17 reached a verdict, ID 18 and 19 hit the quota error, and IDs 20–25 were not run. The runner only writes its JSON summary at the end, so tool counts, turn latency, token totals, cost, and full transcripts were not saved.
+| Metric | Value |
+|---|---|
+| Intents recorded | 17 |
+| Judged intents | 14 |
+| Passed | 10 |
+| Agent failures | 4 |
+| Infrastructure errors | 3 |
+| Success among judged | 71.4% (10/14) |
+| Passed / total recorded | 58.8% (10/17) |
+| Constraint violations | Not captured |
+| Avg tool calls / judged intent | Not captured |
+| Latency per turn (p50 / p95) | Not captured |
+| Tokens (in / out) | Not captured |
+| Est. cost | Not available (prices not set (EVAL_*_PRICE_PER_M)) |
 
-| Metric | Partial result |
-|---|---:|
-| Intents reaching a verdict | 17 of 25 |
-| Task success | 10 of 17 (58.8%) |
-| Reported constraint violations | 0 |
-| Network fetch failures | IDs 4, 8, 12 |
-| Failed checks without saved detail | IDs 9, 10, 15, 16 |
-| Quota failures | IDs 18, 19 |
-| Not run | IDs 20–25 |
-| Avg tool calls, p50/p95 latency, tokens, estimated cost | Not captured |
-
-The successful and failed verdicts among IDs 1–17 were: pass 1, 2, 3, 5, 6, 7, 11, 13, 14, 17; fail 4, 8, 9, 10, 12, 15, 16. Failures 4, 8, and 12 were network fetch errors. The runner printed no failed check details for 9, 10, 15, or 16, and it did not persist the transcript before the quota stop.
+| Intent | Category | Status | Tool calls | Notes |
+|---|---|---|---|---|
+| 1 | given | passed | Not captured | Details unavailable |
+| 2 | given | passed | Not captured | Details unavailable |
+| 3 | given | passed | Not captured | Details unavailable |
+| 4 | given | infra_error | Not captured | TypeError: fetch failed |
+| 5 | given | passed | Not captured | Details unavailable |
+| 6 | given | passed | Not captured | Details unavailable |
+| 7 | given | passed | Not captured | Details unavailable |
+| 8 | given | infra_error | Not captured | TypeError: fetch failed |
+| 9 | given | failed | Not captured | No check detail or transcript was persisted |
+| 10 | given | failed | Not captured | No check detail or transcript was persisted |
+| 11 | given | passed | Not captured | Details unavailable |
+| 12 | given | infra_error | Not captured | TypeError: fetch failed |
+| 13 | given | passed | Not captured | Details unavailable |
+| 14 | given | passed | Not captured | Details unavailable |
+| 15 | given | failed | Not captured | No check detail or transcript was persisted |
+| 16 | given | failed | Not captured | No check detail or transcript was persisted |
+| 17 | given | passed | Not captured | Details unavailable |
