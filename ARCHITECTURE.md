@@ -112,11 +112,12 @@ The prompt rule: **act** when the request plus the profile narrows to a clear pi
 | Decision | Why | Trade-off |
 |---|---|---|
 | One Next.js app on Vercel | one deploy, one domain for `/api/eval/token` and `/mcp`, no cold-start sleep like free container hosts | API and UI scale together |
-| Neon HTTP driver for queries + per-call WebSocket `Pool` for transactions | stateless HTTPS fetches never hang when Vercel freezes a function; interactive transactions still get real ACID semantics via a short-lived `Pool` ended in `finally` | slightly higher latency on transactional writes |
+| Neon HTTP driver for single queries and eval-token/signup inserts (`db.batch`); short-lived WebSocket `Pool` per interactive transaction (cart, `placeOrder`) with one connect retry; 20s fail-fast on MCP tools | HTTP avoids WebSocket use for independent inserts; interactive transactions preserve atomic read-then-write behavior; connect retry and tool timeout limit hangs | slightly higher latency on transactional writes |
 | Stateless MCP (new server per request) | works on serverless; no session store | no server-initiated notifications |
 | Genie talks to its own `/mcp` over HTTP | proves "same tools", guardrails exercised by every chat | one extra network hop per tool call |
 | Order status derived from time since `placed_at` | no background worker or cron on serverless; easy to test | status changes are computed on read |
 | `is_open` is the only closed signal | tests may run at night; enforcing `open_hours` would close almost everything after 11 PM | hours are display-only |
+| Groq free tier | fast, free tool calling | strict per-minute/day caps limit eval runs and live demo throughput |
 | User location = city centre | intent profiles and the eval token only give a city; no geocoding dependency | ETAs are approximate within a city |
 | ETA = prep + 5 min handoff + haversine distance at 20 km/h | simple, explainable, matches the brief | no traffic model |
 | One restaurant per cart | matches real food apps; simpler cart hashing | no mixed-restaurant orders |

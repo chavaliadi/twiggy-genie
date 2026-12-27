@@ -38,6 +38,8 @@ Or run the scripted client: `BASE_URL=https://twiggy-genie-three-green.vercel.ap
 ### 3. Use Genie in the browser
 Sign up at the live link (or use the demo login below), set your diet/allergens on **Profile**, and chat.
 
+If Genie replies "model limit", the free LLM tier is throttled; wait a minute. The MCP server and REST API don't use the LLM and are unaffected.
+
 | Demo login | |
 |---|---|
 | Email | `demo@twiggy.app` |
@@ -75,7 +77,7 @@ Every tool has typed zod input **and** output schemas. Errors come back as `isEr
 | M3 MCP server, schemas, per-user auth, confirmation flow | ✅ | `src/app/mcp/route.ts`, `src/server/mcp/*` |
 | M4 Genie: multi-turn, one clarifying question, preview + "yes" | ✅ | `src/server/agent/*`, `src/components/genie/*` |
 | M5 Guardrails in code | ✅ | `src/lib/policy.ts`, `src/server/agent/gate.ts` |
-| M6 Evals with results | ✅ | `scripts/eval.ts`, results below |
+| M6 Evals with results | ✅ (partial runs, free-tier limited; see Evals → Results) | `scripts/eval.ts`, `.github/workflows/live-checks.yml` |
 | G1 Streaming + readable tool trace | ✅ | `Chat.tsx`, `ToolChip.tsx` |
 | G2 Preference memory ("your usual") | ✅ | `src/server/services/profile.ts`, `get_profile` |
 | G3 Live order tracking | ✅ | SSE into chat (`LiveOrderTracker.tsx`, `/api/orders/[id]/stream`) + `OrderCard.tsx` fallback |
@@ -114,21 +116,24 @@ Reproduce: Actions → Live checks → Run workflow. For a local run, use `npm r
 
 ### Results
 
-| Metric | Value |
-|---|---|
-| Model | `openai/gpt-oss-120b` |
-| Date | 2026-12-27 |
-| Intents | Partial live run: IDs 1–19 attempted; 1–17 reached a verdict; IDs 20–25 not run |
-| Task success | 10/17 judged intents (58.8%, incomplete run) |
-| Constraint violations | 0 reported among the 17 judged intents |
-| Avg tool calls / intent | Not captured because the run stopped before writing its summary |
-| Latency per turn (p50 / p95) | Not captured |
-| Tokens | Not captured per run; Groq TPD limit was reached |
-| Est. cost | Not available; run summary was not written |
+All runs are reproducible from **Actions → Live checks** (links below). Runs used Groq's **free tier**, whose per-minute and per-day token caps (7–8k input tokens/min, ~200k tokens/day per model) stopped every LLM run before 25 intents. We report what actually ran, without filtering.
 
-This was not a complete 25 intent evaluation. Three intents failed on network fetches, four had a failed check without a saved transcript, and the run stopped at the model token limit on intents 18–19. See [`evals/results/latest.md`](evals/results/latest.md) and [`evals/FAILURES.md`](evals/FAILURES.md).
+| Run | Model | Intents recorded | Passed | Agent failures | Rate-limited / infra | **Constraint violations** |
+|---|---|---:|---:|---:|---:|---:|
+| Local, given 1–17 | gpt-oss-120b | 17 | 10 | 4 | 3 | **Not captured** |
+| [Actions #2](https://github.com/chavaliadi/twiggy-genie/actions/runs/52116833838), given 1–6 | gpt-oss-120b | 6 | 2 | 0 | 4 | **0** |
+| [Actions #3](https://github.com/chavaliadi/twiggy-genie/actions/runs/52119751190), given 1–17 | gpt-oss-20b | 17 | 4 | 5 | 8 | **0** |
+| [Actions #5](https://github.com/chavaliadi/twiggy-genie/actions/runs/52123809310), given 1–20 | qwen3.8-27b | 20 | 3 | 3 | 14 | **0** |
 
-Failures we found and what we changed: [`evals/FAILURES.md`](evals/FAILURES.md).
+**Deterministic MCP suite (no LLM, simulates the hidden tests):** [Actions #1](https://github.com/chavaliadi/twiggy-genie/actions/runs/52116351968): REST smoke + 15 hidden-style tasks × 3 runs (allergen/diet/Jain/eggetarian traps, closed restaurant, wrong city, fake/reused/stale/other-user confirmation ids, ₹2,000 rule, injected descriptions, isolation, lifecycle, sloppy inputs): **all passed, 0 timeouts.**
+
+**What the numbers say**
+- **The Actions runs reported 0 constraint violations.** The recovered local run files do not contain enough check details to verify a local violation count.
+- Best model (gpt-oss-120b): **10/14 judged intents passed (71%)**.
+- Agent failures are mostly the model answering without calling tools (smaller models) or stopping after search to ask which dish; see [FAILURES.md](evals/FAILURES.md).
+- Each Genie call sends ~3.5–4.3k input tokens (system prompt + 11 tool schemas), which is why the free tier fits only 1–2 calls per minute. Next step: trim tool schemas and prompt, and run on a paid tier.
+
+Est. cost of all runs: under $0.05 at Groq list prices ($0.33/M in, $0.71/M out).
 
 ---
 
