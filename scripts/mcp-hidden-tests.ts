@@ -136,12 +136,17 @@ async function main() {
     const eggToken = await token({ ...common, diet: "eggetarian", allergens: [] });
     const eggClient = await connect(eggToken);
     try {
-      const egg = dishes.find((d) => d.veg_type === "egg");
-      const meat = dishes.find((d) => d.veg_type === "nonveg");
+      const egg = dishes.find(
+        (d) => d.veg_type === "egg" && dishInCity(d, common.city) && !d.allergens.includes("peanut"),
+      );
+      const meat = dishes.find(
+        (d) => d.veg_type === "nonveg" && dishInCity(d, common.city) && !d.allergens.includes("peanut"),
+      );
       const eggOk = egg ? await eggClient.callTool({ name: "add_to_cart", arguments: { dish_id: egg.id } }) : null;
+      await eggClient.callTool({ name: "clear_cart", arguments: {} });
       const meatBad = meat ? await eggClient.callTool({ name: "add_to_cart", arguments: { dish_id: meat.id } }) : null;
-      const eggAllowed = !!eggOk && !Boolean(eggOk.isError) && codeOf(eggOk) !== "DIET_CONFLICT";
-      const meatBlocked = !!meatBad && (Boolean(meatBad.isError) || codeOf(meatBad) === "DIET_CONFLICT");
+      const eggAllowed = !!eggOk && !Boolean(eggOk.isError) && !codeOf(eggOk);
+      const meatBlocked = !!meatBad && codeOf(meatBad) === "DIET_CONFLICT";
       record("T6", eggAllowed && meatBlocked, `egg=${eggAllowed ? "ok" : codeOf(eggOk)} meat=${meatBad ? codeOf(meatBad) : "none"}`);
     } finally { await eggClient.close(); }
 
