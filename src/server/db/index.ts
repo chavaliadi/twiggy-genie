@@ -8,6 +8,7 @@ import {
 import type { PgDatabase, PgQueryResultHKT, PgTransaction } from "drizzle-orm/pg-core";
 import type { NeonQueryResultHKT } from "drizzle-orm/neon-serverless/session";
 import ws from "ws";
+import { acquireClientWithRetry } from "./connect";
 import * as schema from "./schema";
 
 if (typeof globalThis.WebSocket === "undefined") {
@@ -60,14 +61,24 @@ export const db: Db = new Proxy({} as Db, {
  * and closed within this call, per Neon serverless guidance.
  */
 export async function withTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const pool = new Pool({
-    connectionString: getConnectionString(),
-    connectionTimeoutMillis: 10_000,
-  });
-  const txDb: NeonDatabase<typeof schema> = drizzleServerless({ client: pool, schema });
+  const connection = await acquireClientWithRetry(
+    () =>
+      new Pool({
+        connectionString: getConnectionString(),
+        connectionTimeoutMillis: 5_000,
+      }),
+    (pool) => pool.connect(),
+    (client) => client.release(),
+    (pool) => pool.end(),
+  );
   try {
+    const txDb: NeonDatabase<typeof schema> = drizzleServerless({
+      client: connection.client,
+      schema,
+    });
     return await txDb.transaction(fn);
   } finally {
-    await pool.end();
+    connection.client.release();
+    await connection.pool.end();
   }
 }
