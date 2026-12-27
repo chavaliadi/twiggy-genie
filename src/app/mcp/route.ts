@@ -1,5 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { userFromToken } from "@/server/auth/tokens";
+import type { Ctx } from "@/server/context";
+import { OperationTimeoutError, withTimeout } from "@/server/timeout";
 import { createTwiggyMcpServer } from "@/server/mcp/server";
 
 export const runtime = "nodejs";
@@ -38,6 +40,15 @@ function unauthorized(): Response {
   );
 }
 
+function temporarilyUnavailable(): Response {
+  return withCors(
+    new Response(JSON.stringify({ error: "temporarily_unavailable" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+}
+
 // Bearer only (never cookies) so browsers cannot be CSRF'd into placing orders.
 function readBearerToken(req: Request): string | null {
   const header = req.headers.get("authorization");
@@ -51,7 +62,13 @@ async function handleMcpRequest(req: Request): Promise<Response> {
   const bearer = readBearerToken(req);
   if (!bearer) return unauthorized();
 
-  const ctx = await userFromToken(bearer);
+  let ctx: Ctx | null;
+  try {
+    ctx = await withTimeout(() => userFromToken(bearer), 10_000);
+  } catch (error) {
+    if (error instanceof OperationTimeoutError) return temporarilyUnavailable();
+    throw error;
+  }
   if (!ctx) return unauthorized();
 
   const server = createTwiggyMcpServer(ctx);

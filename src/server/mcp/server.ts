@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Ctx } from "@/server/context";
-import { toMcpError, toMcpSuccess } from "./result";
+import { OperationTimeoutError, withTimeout } from "@/server/timeout";
+import { TemporaryUnavailableError, toMcpError, toMcpSuccess } from "./result";
 import { toolDefinitions } from "./tools";
 
 export function createTwiggyMcpServer(ctx: Ctx): McpServer {
@@ -22,9 +23,15 @@ export function createTwiggyMcpServer(ctx: Ctx): McpServer {
       async (input: Record<string, unknown>) => {
         try {
           const parsedInput = def.inputSchema.parse(input ?? {});
-          const output = await def.handler(ctx, parsedInput);
+          const output = await withTimeout(
+            () => def.handler(ctx, parsedInput),
+            20_000,
+          );
           return toMcpSuccess(def.outputSchema, output);
         } catch (err) {
+          if (err instanceof OperationTimeoutError) {
+            return toMcpError(new TemporaryUnavailableError());
+          }
           return toMcpError(err);
         }
       },

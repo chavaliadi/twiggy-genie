@@ -1,6 +1,17 @@
 import { z } from "zod";
 import { ServiceError } from "@/server/http";
 
+export const TEMPORARY_UNAVAILABLE_MESSAGE = "Twiggy is busy, please retry this step.";
+
+export class TemporaryUnavailableError extends Error {
+  readonly code = "TEMPORARY_UNAVAILABLE";
+
+  constructor() {
+    super(TEMPORARY_UNAVAILABLE_MESSAGE);
+    this.name = "TemporaryUnavailableError";
+  }
+}
+
 export type McpToolResult =
   | {
       isError?: false;
@@ -24,6 +35,12 @@ export function toMcpSuccess<T extends Record<string, unknown>>(
 }
 
 export function toMcpError(err: unknown): McpToolResult {
+  if (err instanceof TemporaryUnavailableError) {
+    return {
+      isError: true,
+      content: [{ type: "text", text: `${err.code}: ${err.message}` }],
+    };
+  }
   if (err instanceof ServiceError) {
     // Omit structuredContent on errors so SDK outputSchema validation does not reject error payloads.
     return {

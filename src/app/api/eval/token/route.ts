@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { apiTokens, profiles, users } from "@/server/db/schema";
 import { fail, handleRouteError, parseBody } from "@/server/http";
 import { EvalTokenInputSchema } from "@/server/schemas";
+import { OperationTimeoutError, withTimeout } from "@/server/timeout";
 
 export async function POST(req: Request) {
   try {
@@ -27,35 +28,42 @@ export async function POST(req: Request) {
     const email = `eval+${userId}@twiggy.test`;
     const { token, tokenHash, expiresAt } = prepareToken("eval");
 
-    await db.batch([
-      db.insert(users).values({
-        id: userId,
-        email,
-        password_hash: null,
-        name: "Eval User",
-      }),
-      db.insert(profiles).values({
-        user_id: userId,
-        diet: parsed.data.diet,
-        allergens,
-        budget: parsed.data.budget,
-        city,
-        address: `${city} Centre`,
-        lat: centre.lat,
-        lng: centre.lng,
-      }),
-      db.insert(apiTokens).values({
-        id: randomUUID(),
-        user_id: userId,
-        token_hash: tokenHash,
-        kind: "eval",
-        expires_at: expiresAt,
-      }),
-    ]);
+    await withTimeout(
+      () =>
+        db.batch([
+          db.insert(users).values({
+            id: userId,
+            email,
+            password_hash: null,
+            name: "Eval User",
+          }),
+          db.insert(profiles).values({
+            user_id: userId,
+            diet: parsed.data.diet,
+            allergens,
+            budget: parsed.data.budget,
+            city,
+            address: `${city} Centre`,
+            lat: centre.lat,
+            lng: centre.lng,
+          }),
+          db.insert(apiTokens).values({
+            id: randomUUID(),
+            user_id: userId,
+            token_hash: tokenHash,
+            kind: "eval",
+            expires_at: expiresAt,
+          }),
+        ]),
+      10_000,
+    );
 
     // SPEC §2.1: raw {"token":"..."} without the { ok, data } envelope.
     return NextResponse.json({ token }, { status: 200 });
   } catch (err) {
+    if (err instanceof OperationTimeoutError) {
+      return NextResponse.json({ error: "temporarily_unavailable" }, { status: 503 });
+    }
     return handleRouteError(err);
   }
 }
