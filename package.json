@@ -16,7 +16,10 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",
+    "mcp:hidden": "tsx scripts/mcp-hidden-tests.ts",
     "genie:smoke": "tsx scripts/genie-smoke.ts",
+    "e2e": "playwright test",
+    "e2e:live": "E2E_BASE_URL=https://twiggy-genie-three-green.vercel.app playwright test",
     "eval": "tsx --env-file=.env.local scripts/eval.ts"
   },
   "dependencies": {
@@ -36,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^26.6.12",
