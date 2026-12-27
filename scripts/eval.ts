@@ -23,11 +23,13 @@ import {
   isEvalRecord,
   isEvalRunEvent,
   isDailyTokenLimitError,
+  isGroqMinuteLimitError,
   isInfrastructureError,
   readEvalJournal,
   renderEvalReport,
   summarizeEval,
   withOneInfrastructureRetry,
+  withGroqMinuteLimitRetry,
   type EvalRecord,
   type EvalRunEvent,
 } from "./eval-support";
@@ -192,7 +194,10 @@ async function converse(intent: Intent, token: string, attempt: number, metrics:
   async function say(user: string): Promise<Turn> {
     history.push({ role: "user", content: user });
     const t0 = Date.now();
-    const res = await runGenie({ token, messages: history as never, maxRetries: 0 });
+    const res = await withGroqMinuteLimitRetry(
+      () => runGenie({ token, messages: history as never, maxRetries: 0 }),
+      sleep,
+    );
     const turn: Turn = { user, assistant: res.text, toolCalls: res.toolCalls, ms: Date.now() - t0 };
     history.push(...(res as { responseMessages: unknown[] }).responseMessages);
     metrics.toolCalls += turn.toolCalls.length;
@@ -453,7 +458,11 @@ async function main() {
         id: intent.id,
         category: intent.category ?? "given",
         text: intent.text,
-        status: isInfrastructureError(error) ? "infra_error" : "failed",
+        status: isGroqMinuteLimitError(error)
+          ? "rate_limited"
+          : isInfrastructureError(error)
+            ? "infra_error"
+            : "failed",
         success: false,
         error: safeError(error),
         toolCalls: metrics.toolCalls,
@@ -489,7 +498,12 @@ async function main() {
   );
   console.log("Wrote evals/results/latest.md");
   process.exitCode =
-    summary.failed > 0 || summary.infra_error > 0 || (summary.constraint_violations ?? 0) > 0 ? 1 : 0;
+    summary.failed > 0 ||
+    summary.infra_error > 0 ||
+    summary.rate_limited > 0 ||
+    (summary.constraint_violations ?? 0) > 0
+      ? 1
+      : 0;
 }
 
 main().catch((error: unknown) => {

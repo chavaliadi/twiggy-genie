@@ -27,6 +27,21 @@ on:
         type: string
         default: ""
         required: false
+      model:
+        description: Model used for evals
+        type: string
+        default: openai/gpt-oss-20b
+        required: true
+      eval_delay_ms:
+        description: Delay between intents in milliseconds
+        type: string
+        default: "12000"
+        required: true
+      resume_run:
+        description: Existing eval run ID to resume
+        type: string
+        default: ""
+        required: false
       base_url:
         description: Live application URL
         type: string
@@ -204,25 +219,31 @@ jobs:
           EVAL_SET: ${{ inputs.eval_set }}
           EVAL_LIMIT: ${{ inputs.eval_limit }}
           EVAL_ONLY: ${{ inputs.eval_only }}
-          EVAL_RUN_ID: actions-${{ github.run_id }}-${{ github.run_attempt }}
-          GENIE_MODEL: openai/gpt-oss-120b
-          EVAL_DELAY_MS: "6000"
+          RESUME_RUN: ${{ inputs.resume_run }}
+          EVAL_RUN_ID: ${{ inputs.resume_run != '' && inputs.resume_run || format('actions-{0}-{1}', github.run_id, github.run_attempt) }}
+          GENIE_MODEL: ${{ inputs.model }}
+          EVAL_DELAY_MS: ${{ inputs.eval_delay_ms }}
           EVAL_INPUT_PRICE_PER_M: "0.33"
           EVAL_OUTPUT_PRICE_PER_M: "0.71"
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
-          if [[ -n "$EVAL_ONLY" ]]; then
-            npm run eval -- --set "$EVAL_SET" --only "$EVAL_ONLY" --run "$EVAL_RUN_ID"
+          if [[ -n "$RESUME_RUN" ]]; then
+            run_args=(--resume "$RESUME_RUN")
           else
-            npm run eval -- --set "$EVAL_SET" --limit "$EVAL_LIMIT" --run "$EVAL_RUN_ID"
+            run_args=(--run "$EVAL_RUN_ID")
+          fi
+          if [[ -n "$EVAL_ONLY" ]]; then
+            npm run eval -- --set "$EVAL_SET" --only "$EVAL_ONLY" "${run_args[@]}"
+          else
+            npm run eval -- --set "$EVAL_SET" --limit "$EVAL_LIMIT" "${run_args[@]}"
           fi
 
       - name: Add eval report to workflow summary
         if: always()
         env:
-          EVAL_RUN_ID: actions-${{ github.run_id }}-${{ github.run_attempt }}
+          EVAL_RUN_ID: ${{ inputs.resume_run != '' && inputs.resume_run || format('actions-{0}-{1}', github.run_id, github.run_attempt) }}
           EVAL_RESULT: ${{ steps.eval_run.outcome }}
         run: |
           {
@@ -241,7 +262,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eval-results-${{ github.run_id }}-${{ github.run_attempt }}
+          name: eval-results-${{ inputs.resume_run != '' && inputs.resume_run || format('actions-{0}-{1}', github.run_id, github.run_attempt) }}
           path: evals/results/*
           if-no-files-found: warn
           retention-days: 7

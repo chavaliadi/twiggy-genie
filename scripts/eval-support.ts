@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
 
-export type EvalStatus = "passed" | "failed" | "infra_error";
+export type EvalStatus = "passed" | "failed" | "infra_error" | "rate_limited";
 
 export interface EvalCheck {
   name: string;
@@ -56,6 +56,7 @@ export interface EvalSummary {
   passed: number;
   failed: number;
   infra_error: number;
+  rate_limited: number;
   task_success_pct: number;
   passed_pct_total: number;
   constraint_violations: number | null;
@@ -75,7 +76,10 @@ export function isEvalRecord(value: unknown): value is EvalRecord {
     isObject(value) &&
     (typeof value.id === "string" || typeof value.id === "number") &&
     typeof value.text === "string" &&
-    (value.status === "passed" || value.status === "failed" || value.status === "infra_error")
+    (value.status === "passed" ||
+      value.status === "failed" ||
+      value.status === "infra_error" ||
+      value.status === "rate_limited")
   );
 }
 
@@ -145,10 +149,40 @@ function errorDetails(error: unknown): { text: string; statuses: number[] } {
 
 export function isDailyTokenLimitError(error: unknown): boolean {
   const text = errorDetails(error).text;
-  return /\bTPD\b|tokens?\s+(?:per|\/)\s+day|daily\s+token\s+limit/i.test(text);
+  return /\b(?:TPD|RPD)\b|(?:tokens?|requests?)\s+(?:per|\/)\s+day|daily\s+(?:token|request)\s+limit/i.test(
+    text,
+  );
+}
+
+export function isGroqMinuteLimitError(error: unknown): boolean {
+  return /\b(?:tokens?|requests?)\s+per\s+minute\b/i.test(errorDetails(error).text);
+}
+
+export function groqMinuteRetryDelayMs(error: unknown): number {
+  const text = errorDetails(error).text;
+  const seconds = text.match(/please\s+try\s+again\s+in\s+(\d+(?:\.\d+)?)\s*s\b/i)?.[1];
+  return seconds ? Math.ceil(Number(seconds) * 1000) + 2000 : 2000;
+}
+
+export async function withGroqMinuteLimitRetry<T>(
+  operation: () => Promise<T>,
+  wait: (milliseconds: number) => Promise<void>,
+  maxRetries = 6,
+): Promise<T> {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (isDailyTokenLimitError(error) || !isGroqMinuteLimitError(error) || retry >= maxRetries) {
+        throw error;
+      }
+      await wait(groqMinuteRetryDelayMs(error));
+    }
+  }
 }
 
 export function isInfrastructureError(error: unknown): boolean {
+  if (isDailyTokenLimitError(error) || isGroqMinuteLimitError(error)) return false;
   const { text, statuses } = errorDetails(error);
   return (
     statuses.some((status) => status === 429 || status >= 500) ||
@@ -194,8 +228,9 @@ export function summarizeEval(
   const passed = results.filter((result) => result.status === "passed").length;
   const failed = results.filter((result) => result.status === "failed").length;
   const infraError = results.filter((result) => result.status === "infra_error").length;
+  const rateLimited = results.filter((result) => result.status === "rate_limited").length;
   const judged = passed + failed;
-  const measured = results.filter((result) => result.status !== "infra_error");
+  const measured = results.filter((result) => result.status === "passed" || result.status === "failed");
   const hasCompleteViolations = measured.length > 0 && measured.every((result) => result.violations !== undefined);
   const hasCompleteToolCounts = measured.every((result) => result.toolCalls !== undefined);
   const hasCompleteTokens = results.length > 0 && results.every(
@@ -227,6 +262,7 @@ export function summarizeEval(
     passed,
     failed,
     infra_error: infraError,
+    rate_limited: rateLimited,
     task_success_pct: judged ? round((passed / judged) * 100, 1) : 0,
     passed_pct_total: results.length ? round((passed / results.length) * 100, 1) : 0,
     constraint_violations: hasCompleteViolations
@@ -286,6 +322,7 @@ export function renderEvalReport(summary: EvalSummary, results: EvalRecord[]): s
     `| Passed | ${summary.passed} |`,
     `| Agent failures | ${summary.failed} |`,
     `| Infrastructure errors | ${summary.infra_error} |`,
+    `| Minute rate limits after retries | ${summary.rate_limited} |`,
     `| Success among judged | ${summary.task_success_pct}% (${summary.passed}/${summary.judged}) |`,
     `| Passed / total recorded | ${summary.passed_pct_total}% (${summary.passed}/${summary.intents}) |`,
     `| Constraint violations | ${markdownValue(summary.constraint_violations)} |`,
