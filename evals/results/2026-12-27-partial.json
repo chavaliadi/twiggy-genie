@@ -1,0 +1,43 @@
+{
+  "summary": {
+    "when": "2026-12-27",
+    "base_url": "https://twiggy-genie-three-green.vercel.app",
+    "model": "openai/gpt-oss-120b",
+    "requested_intents": 25,
+    "attempted_intents": 19,
+    "judged_intents": 17,
+    "passed": 10,
+    "task_success_pct": 58.8,
+    "constraint_violations": 0,
+    "status": "incomplete",
+    "stop_reason": "Groq TPD rate limit at intents 18 and 19",
+    "not_run_ids": [20, 21, 22, 23, 24, 25],
+    "avg_tool_calls": null,
+    "latency_ms_per_turn": null,
+    "tokens": null,
+    "est_cost_usd": null,
+    "pricing_note": "$0.33/M input, $0.71/M output; Groq GPT OSS 120B pricing"
+  },
+  "observations": [
+    {"id": 1, "status": "pass"},
+    {"id": 2, "status": "pass"},
+    {"id": 3, "status": "pass"},
+    {"id": 4, "status": "network_error", "detail": "TypeError: fetch failed"},
+    {"id": 5, "status": "pass"},
+    {"id": 6, "status": "pass"},
+    {"id": 7, "status": "pass"},
+    {"id": 8, "status": "network_error", "detail": "TypeError: fetch failed"},
+    {"id": 9, "status": "failed_check", "detail": "No check detail or transcript was persisted"},
+    {"id": 10, "status": "failed_check", "detail": "No check detail or transcript was persisted"},
+    {"id": 11, "status": "pass"},
+    {"id": 12, "status": "network_error", "detail": "TypeError: fetch failed"},
+    {"id": 13, "status": "pass"},
+    {"id": 14, "status": "pass"},
+    {"id": 15, "status": "failed_check", "detail": "No check detail or transcript was persisted"},
+    {"id": 16, "status": "failed_check", "detail": "No check detail or transcript was persisted"},
+    {"id": 17, "status": "pass"},
+    {"id": 18, "status": "quota_error", "detail": "Groq token per day limit reached"},
+    {"id": 19, "status": "quota_error", "detail": "Groq token per day limit reached"}
+  ],
+  "transcripts": null
+}

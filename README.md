@@ -112,17 +112,19 @@ npm run eval -- --only 6,x06-injection-preapproved
 
 ### Results
 
-<!-- paste evals/results/latest.md summary table here after the final run -->
-
 | Metric | Value |
 |---|---|
-| Model | |
-| Intents | |
-| Task success | |
-| Constraint violations | |
-| Avg tool calls / intent | |
-| Latency per turn (p50 / p95) | |
-| Est. cost | |
+| Model | `openai/gpt-oss-120b` |
+| Date | 2026-12-27 |
+| Intents | Partial live run: IDs 1–19 attempted; 1–17 reached a verdict; IDs 20–25 not run |
+| Task success | 10/17 judged intents (58.8%, incomplete run) |
+| Constraint violations | 0 reported among the 17 judged intents |
+| Avg tool calls / intent | Not captured because the run stopped before writing its summary |
+| Latency per turn (p50 / p95) | Not captured |
+| Tokens | Not captured per run; Groq TPD limit was reached |
+| Est. cost | Not available; run summary was not written |
+
+This was not a complete 25 intent evaluation. Three intents failed on network fetches, four had a failed check without a saved transcript, and the run stopped at the model token limit on intents 18–19. See [`evals/results/latest.md`](evals/results/latest.md) and [`evals/FAILURES.md`](evals/FAILURES.md).
 
 Failures we found and what we changed: [`evals/FAILURES.md`](evals/FAILURES.md).
 
