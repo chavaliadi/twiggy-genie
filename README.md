@@ -110,6 +110,8 @@ npm run eval -- --set given --limit 25
 npm run eval -- --only 6,x06-injection-preapproved
 ```
 
+Reproduce: Actions → Live checks → Run workflow. For a local run, use `npm run eval -- --set given --limit 25`. Continue a saved run with `npm run eval -- --resume <runId>`, or rebuild its report with `npm run eval -- --report <runId>`.
+
 ### Results
 
 | Metric | Value |

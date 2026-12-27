@@ -1,0 +1,256 @@
+name: Live checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which live suite to run
+        type: choice
+        options:
+          - mcp
+          - eval
+          - both
+        default: mcp
+        required: true
+      eval_set:
+        description: Eval intent set
+        type: string
+        default: given
+        required: true
+      eval_limit:
+        description: Maximum number of intents
+        type: string
+        default: "25"
+        required: true
+      eval_only:
+        description: Optional comma separated intent IDs
+        type: string
+        default: ""
+        required: false
+      base_url:
+        description: Live application URL
+        type: string
+        default: https://twiggy-genie-three-green.vercel.app
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  mcp:
+    if: ${{ inputs.suite == 'mcp' || inputs.suite == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: REST smoke
+        id: smoke
+        continue-on-error: true
+        run: ./scripts/smoke.sh
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+
+      - name: Hidden MCP run 1
+        id: mcp1
+        continue-on-error: true
+        run: |
+          started=$(date +%s)
+          set +e
+          npm run mcp:hidden 2>&1 | tee "$RUNNER_TEMP/mcp-run-1.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          ended=$(date +%s)
+          passed=$(grep -c '^PASS ' "$RUNNER_TEMP/mcp-run-1.log" || true)
+          failed=$(grep -c '^FAIL ' "$RUNNER_TEMP/mcp-run-1.log" || true)
+          if grep -Eq -- '-32001|TEMPORARY_UNAVAILABLE' "$RUNNER_TEMP/mcp-run-1.log"; then
+            temporary_errors=yes
+          else
+            temporary_errors=no
+          fi
+          {
+            echo "passed=$passed"
+            echo "failed=$failed"
+            echo "seconds=$((ended - started))"
+            echo "temporary_errors=$temporary_errors"
+          } >> "$GITHUB_OUTPUT"
+          exit "$status"
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+
+      - name: Wait before hidden MCP run 2
+        run: sleep 90
+
+      - name: Hidden MCP run 2
+        id: mcp2
+        continue-on-error: true
+        run: |
+          started=$(date +%s)
+          set +e
+          npm run mcp:hidden 2>&1 | tee "$RUNNER_TEMP/mcp-run-2.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          ended=$(date +%s)
+          passed=$(grep -c '^PASS ' "$RUNNER_TEMP/mcp-run-2.log" || true)
+          failed=$(grep -c '^FAIL ' "$RUNNER_TEMP/mcp-run-2.log" || true)
+          if grep -Eq -- '-32001|TEMPORARY_UNAVAILABLE' "$RUNNER_TEMP/mcp-run-2.log"; then
+            temporary_errors=yes
+          else
+            temporary_errors=no
+          fi
+          {
+            echo "passed=$passed"
+            echo "failed=$failed"
+            echo "seconds=$((ended - started))"
+            echo "temporary_errors=$temporary_errors"
+          } >> "$GITHUB_OUTPUT"
+          exit "$status"
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+
+      - name: Wait before hidden MCP run 3
+        run: sleep 90
+
+      - name: Hidden MCP run 3
+        id: mcp3
+        continue-on-error: true
+        run: |
+          started=$(date +%s)
+          set +e
+          npm run mcp:hidden 2>&1 | tee "$RUNNER_TEMP/mcp-run-3.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          ended=$(date +%s)
+          passed=$(grep -c '^PASS ' "$RUNNER_TEMP/mcp-run-3.log" || true)
+          failed=$(grep -c '^FAIL ' "$RUNNER_TEMP/mcp-run-3.log" || true)
+          if grep -Eq -- '-32001|TEMPORARY_UNAVAILABLE' "$RUNNER_TEMP/mcp-run-3.log"; then
+            temporary_errors=yes
+          else
+            temporary_errors=no
+          fi
+          {
+            echo "passed=$passed"
+            echo "failed=$failed"
+            echo "seconds=$((ended - started))"
+            echo "temporary_errors=$temporary_errors"
+          } >> "$GITHUB_OUTPUT"
+          exit "$status"
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+
+      - name: Summarize MCP results
+        if: always()
+        env:
+          SMOKE_RESULT: ${{ steps.smoke.outcome }}
+          MCP1_RESULT: ${{ steps.mcp1.outcome }}
+          MCP2_RESULT: ${{ steps.mcp2.outcome }}
+          MCP3_RESULT: ${{ steps.mcp3.outcome }}
+          MCP1_PASSED: ${{ steps.mcp1.outputs.passed }}
+          MCP2_PASSED: ${{ steps.mcp2.outputs.passed }}
+          MCP3_PASSED: ${{ steps.mcp3.outputs.passed }}
+          MCP1_FAILED: ${{ steps.mcp1.outputs.failed }}
+          MCP2_FAILED: ${{ steps.mcp2.outputs.failed }}
+          MCP3_FAILED: ${{ steps.mcp3.outputs.failed }}
+          MCP1_SECONDS: ${{ steps.mcp1.outputs.seconds }}
+          MCP2_SECONDS: ${{ steps.mcp2.outputs.seconds }}
+          MCP3_SECONDS: ${{ steps.mcp3.outputs.seconds }}
+          MCP1_TEMPORARY_ERRORS: ${{ steps.mcp1.outputs.temporary_errors }}
+          MCP2_TEMPORARY_ERRORS: ${{ steps.mcp2.outputs.temporary_errors }}
+          MCP3_TEMPORARY_ERRORS: ${{ steps.mcp3.outputs.temporary_errors }}
+        run: |
+          {
+            echo "### Live MCP checks"
+            echo
+            echo "| Check | Outcome | Passes | Failures | Duration in seconds | Temporary errors |"
+            echo "|---|---|---:|---:|---:|---|"
+            echo "| REST smoke | $SMOKE_RESULT | | | | |"
+            echo "| Hidden MCP run 1 | $MCP1_RESULT | ${MCP1_PASSED:-0}/15 | ${MCP1_FAILED:-0} | ${MCP1_SECONDS:-0} | ${MCP1_TEMPORARY_ERRORS:-unknown} |"
+            echo "| Hidden MCP run 2 | $MCP2_RESULT | ${MCP2_PASSED:-0}/15 | ${MCP2_FAILED:-0} | ${MCP2_SECONDS:-0} | ${MCP2_TEMPORARY_ERRORS:-unknown} |"
+            echo "| Hidden MCP run 3 | $MCP3_RESULT | ${MCP3_PASSED:-0}/15 | ${MCP3_FAILED:-0} | ${MCP3_SECONDS:-0} | ${MCP3_TEMPORARY_ERRORS:-unknown} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$SMOKE_RESULT" != success || "$MCP1_RESULT" != success || "$MCP2_RESULT" != success || "$MCP3_RESULT" != success ]]; then
+            exit 1
+          fi
+
+  eval:
+    if: ${{ inputs.suite == 'eval' || inputs.suite == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Prepare eval environment
+        run: touch .env.local
+
+      - name: Run evals
+        id: eval_run
+        continue-on-error: true
+        env:
+          APP_URL: ${{ inputs.base_url }}
+          EVAL_SET: ${{ inputs.eval_set }}
+          EVAL_LIMIT: ${{ inputs.eval_limit }}
+          EVAL_ONLY: ${{ inputs.eval_only }}
+          EVAL_RUN_ID: actions-${{ github.run_id }}-${{ github.run_attempt }}
+          GENIE_MODEL: openai/gpt-oss-120b
+          EVAL_DELAY_MS: "6000"
+          EVAL_INPUT_PRICE_PER_M: "0.33"
+          EVAL_OUTPUT_PRICE_PER_M: "0.71"
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          if [[ -n "$EVAL_ONLY" ]]; then
+            npm run eval -- --set "$EVAL_SET" --only "$EVAL_ONLY" --run "$EVAL_RUN_ID"
+          else
+            npm run eval -- --set "$EVAL_SET" --limit "$EVAL_LIMIT" --run "$EVAL_RUN_ID"
+          fi
+
+      - name: Add eval report to workflow summary
+        if: always()
+        env:
+          EVAL_RUN_ID: actions-${{ github.run_id }}-${{ github.run_attempt }}
+          EVAL_RESULT: ${{ steps.eval_run.outcome }}
+        run: |
+          {
+            echo "### Eval run"
+            echo
+            echo "Outcome: $EVAL_RESULT"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f "evals/results/$EVAL_RUN_ID.json" ]]; then
+            cat evals/results/latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No eval report was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evals/results/*
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Set eval job result
+        if: always()
+        env:
+          EVAL_RESULT: ${{ steps.eval_run.outcome }}
+        run: |
+          if [[ "$EVAL_RESULT" != success ]]; then
+            exit 1
+          fi
